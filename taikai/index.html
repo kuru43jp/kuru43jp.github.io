@@ -2,11 +2,16 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>タナゴ釣り大会 カウンター（音声読み上げ・スリープボタン付き）</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
+    <title>タナゴ釣り大会 カウンター（大会用・文字サイズ自動対応）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+        :root {
+            --font-scale: 1;
+            --circle-size: clamp(136px, calc(14rem / var(--font-scale)), 224px);
+            --count-font-size: clamp(2.25rem, calc(3.75rem / var(--font-scale)), 3.75rem);
+        }
         body {
             font-family: 'Noto Sans JP', sans-serif;
             touch-action: manipulation;
@@ -16,6 +21,7 @@
             background-position: center;
             background-repeat: no-repeat;
             background-attachment: fixed;
+            overflow-x: hidden;
         }
         .bg-photo-active::before {
             content: "";
@@ -27,10 +33,32 @@
             z-index: 0;
         }
         .btn-active:active { transform: scale(0.95); }
+        .counter-stage {
+            width: var(--circle-size);
+            height: var(--circle-size);
+            max-width: 58vw;
+            max-height: 58vw;
+        }
         .counter-circle {
             border-radius: 9999px;
             box-shadow: 0 12px 28px -6px rgba(16, 185, 129, 0.35), inset 0 2px 6px rgba(255, 255, 255, 0.25);
-            transition: transform 0.1s ease, filter 0.1s ease;
+            transition: transform 0.1s ease, filter 0.1s ease, opacity 0.2s ease, width 0.2s ease, height 0.2s ease;
+        }
+        .counter-num {
+            font-size: var(--count-font-size);
+            line-height: 1.05;
+        }
+        body.large-text-mode header {
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+        body.large-text-mode main {
+            gap: 0.5rem;
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+        body.large-text-mode section {
+            padding: 0.75rem;
         }
         @keyframes pulse-ring {
             0% { transform: scale(0.96); opacity: 0.7; }
@@ -49,7 +77,7 @@
         <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-2xl max-w-xs w-full space-y-4">
             <div class="text-4xl">🔒</div>
             <h2 class="font-bold text-base text-slate-100">画面ロック中</h2>
-            <p class="text-xs text-slate-400">誤操作防止のためタッチが無効化されています。</p>
+            <p class="text-xs text-slate-400">画面タッチは無効化されています（リモコン/キー操作は有効）。</p>
             <button onclick="toggleScreenLock()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm shadow">
                 タップして解除
             </button>
@@ -64,69 +92,107 @@
         </div>
     </div>
 
-    <header class="bg-slate-900/90 border-b border-slate-800 px-3 py-3 sticky top-0 z-20 flex items-center justify-between backdrop-blur-sm">
-        <div class="flex items-center space-x-2">
-            <div id="wakeLockBadge" class="bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs">常時</div>
-            <div>
-                <h1 class="font-bold text-sm leading-tight tracking-wide">タナゴ釣果カウンター</h1>
-                <p id="wakeLockStatus" class="text-[10px] text-emerald-400">スリープ防止: 有効</p>
+    <header class="bg-slate-900/90 border-b border-slate-800 px-3 py-2.5 sticky top-0 z-20 flex items-center justify-between gap-2 backdrop-blur-sm">
+        <div class="flex items-center space-x-2 min-w-0">
+            <div id="wakeLockBadge" class="bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0">常時</div>
+            <div class="min-w-0">
+                <h1 class="font-bold text-sm leading-tight tracking-wide truncate">タナゴ釣果カウンター</h1>
+                <p id="wakeLockStatus" class="text-[10px] text-emerald-400 truncate">スリープ防止: 有効</p>
             </div>
         </div>
-        <div class="flex items-center space-x-1">
-            <button onclick="toggleVoice()" id="voiceToggleBtn" class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow">🔊音声:ON</button>
-            <button onclick="goToAppSleep()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-bold shadow" title="画面を暗くして省電力">🌙スリープ</button>
-            <button onclick="toggleWakeLock()" id="wakeLockToggleBtn" class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow">💡常時点灯ON</button>
+        <div class="flex items-center space-x-1 shrink-0">
+            <button onclick="toggleVoice()" id="voiceToggleBtn" class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">🔊音声:ON</button>
+            <button onclick="goToAppSleep()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-bold shadow whitespace-nowrap" title="画面を暗くして省電力">🌙スリープ</button>
+            <button onclick="toggleWakeLock()" id="wakeLockToggleBtn" class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">💡常時点灯ON</button>
             <button onclick="toggleScreenLock()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold shadow">🔒</button>
             <button onclick="openRankingModal()" class="px-2 py-1.5 rounded-lg bg-amber-600 text-white text-[10px] font-bold shadow">🏆</button>
         </div>
     </header>
 
-    <main class="flex-grow max-w-md w-full mx-auto px-4 py-4 flex flex-col justify-between gap-4 relative z-10">
-        
-        <!-- 初回登録画面 -->
-        <section id="setupSection" class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-6 border border-slate-800 shadow-lg my-auto hidden">
-            <h2 class="font-bold text-base text-slate-100 mb-2">📱 端末の担当選手登録</h2>
-            <p class="text-xs text-slate-400 mb-4">このスマートフォンで集計する選手名を入力してください。<br><span class="text-amber-400 font-bold">※「管理者」または「本部」と入力すると、初期化・大会時間設定機能が有効になります。</span></p>
-            <div class="space-y-3">
-                <input type="text" id="terminalParticipantInput" placeholder="例: 選手A / 管理者 / 本部" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-                <button onclick="registerTerminalParticipant()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm shadow">この名前で決定して開始</button>
+    <main class="flex-grow max-w-md w-full mx-auto px-3.5 py-3 flex flex-col justify-between gap-3 relative z-10">
+
+        <!-- 会員ログイン画面 -->
+        <section id="loginSection" class="bg-slate-900/95 backdrop-blur-sm rounded-2xl p-5 border border-slate-800 shadow-xl my-auto">
+            <div class="flex items-center space-x-2 mb-2">
+                <span class="text-xl">🪪</span>
+                <h2 class="font-bold text-base text-slate-100">大会用 会員専用ログイン</h2>
             </div>
+            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                登録済みの会員IDとパスワードを入力してください。認証された会員のみカウント操作と集計が利用できます。
+            </p>
+            <form onsubmit="handleMemberLogin(event)" class="space-y-3">
+                <div>
+                    <label for="loginIdInput" class="block text-xs font-bold text-slate-300 mb-1">会員ID</label>
+                    <input type="text" id="loginIdInput" autocomplete="username" placeholder="会員IDを入力"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label for="loginPassInput" class="block text-xs font-bold text-slate-300 mb-1">パスワード（PASS）</label>
+                    <input type="password" id="loginPassInput" autocomplete="current-password" placeholder="パスワードを入力"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+                <p id="loginErrorMsg" class="text-xs text-rose-400 font-bold hidden"></p>
+                <button type="submit" id="loginSubmitBtn"
+                        class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm shadow-lg">
+                    ログインして開始
+                </button>
+            </form>
         </section>
 
         <!-- メインカウント画面 -->
-        <div id="mainSection" class="flex flex-col justify-between flex-grow gap-4">
-            <section class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-4 border border-slate-800 shadow-lg flex flex-col gap-3">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <span class="text-[10px] text-slate-400 uppercase font-bold block">登録名（この端末）</span>
-                        <span id="assignedParticipantName" class="text-base font-extrabold text-emerald-300">-</span>
+        <div id="mainSection" class="flex flex-col justify-between flex-grow gap-3 hidden">
+            <section class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-3.5 border border-slate-800 shadow-lg flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="min-w-0">
+                        <span class="text-[10px] text-slate-400 uppercase font-bold block">ログイン中の会員・選手</span>
+                        <div class="flex items-center space-x-1.5 flex-wrap">
+                            <span id="assignedParticipantName" class="text-sm font-extrabold text-emerald-300 truncate">-</span>
+                            <span id="memberIdBadge" class="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">-</span>
+                        </div>
                     </div>
-                    <div class="flex items-center space-x-1.5">
-                        <button onclick="triggerBgImagePicker()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2.5 py-1.5 rounded-lg font-bold">🖼 背景</button>
-                        <button id="clearBgBtn" onclick="clearBgImage()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-400 px-2 py-1.5 rounded-lg font-bold hidden">解除</button>
-                        <button onclick="changeAssignedParticipant()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg font-bold">名前変更</button>
+                    <div class="flex items-center space-x-1 shrink-0">
+                        <button onclick="triggerBgImagePicker()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded-lg font-bold whitespace-nowrap">🖼 背景</button>
+                        <button id="clearBgBtn" onclick="clearBgImage()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-400 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">解除</button>
+                        <button onclick="logoutMember()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-rose-300 px-2 py-1 rounded-lg font-bold whitespace-nowrap">ログアウト</button>
                     </div>
                 </div>
                 <input type="file" id="bgImageInput" accept="image/*" class="hidden" onchange="handleBgImageChange(event)">
 
+                <!-- 非タッチ入力（リモコン・キー・音声認識）ステータス -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2 text-[11px]">
+                    <div class="min-w-0">
+                        <span class="text-slate-400 font-bold block text-[10px] truncate">非タッチ操作（Space / Enter / リモコン）</span>
+                        <span id="lastKeyStatus" class="font-mono text-emerald-300 truncate block">待機中（開催中のみカウント可）</span>
+                    </div>
+                    <button onclick="toggleSpeechRecognition()" id="speechRecBtn"
+                            class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold shrink-0 whitespace-nowrap">
+                        🎤 音声認識:OFF
+                    </button>
+                </div>
+
                 <!-- 大会スケジュール・タイマー表示 -->
-                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center space-x-2">
-                            <span id="scheduleStateBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400">未設定</span>
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center space-x-1.5">
+                            <span id="scheduleStateBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">待機中</span>
                             <span id="scheduleRangeText" class="font-mono text-xs font-bold text-slate-200">--:-- 〜 --:--</span>
                         </div>
-                        <span id="scheduleCountdownText" class="font-mono text-sm font-black text-amber-300">--:--</span>
+                        <span id="scheduleCountdownText" class="font-mono text-xs font-black text-amber-300">--:--</span>
                     </div>
-                    <div id="adminScheduleControls" class="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80 hidden">
-                        <button onclick="openScheduleModal()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2 py-1 rounded font-bold">
-                            🕒 時刻設定
-                        </button>
-                        <div class="flex items-center space-x-1">
-                            <button id="adminStartBtn" onclick="manualStartTournament()" class="btn-active bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow">
+                    <div id="adminScheduleControls" class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80 hidden">
+                        <div class="flex items-center space-x-1 flex-wrap gap-1">
+                            <button onclick="openScheduleModal()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2 py-1 rounded font-bold whitespace-nowrap">
+                                🕒 時刻設定
+                            </button>
+                            <button onclick="openMemberManageModal()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 px-2 py-1 rounded font-bold whitespace-nowrap">
+                                👥 会員管理
+                            </button>
+                        </div>
+                        <div class="flex items-center space-x-1 flex-wrap gap-1">
+                            <button id="adminStartBtn" onclick="manualStartTournament()" class="btn-active bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow whitespace-nowrap">
                                 ▶ 大会開始
                             </button>
-                            <button id="adminEndBtn" onclick="manualEndTournament()" class="btn-active bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow">
+                            <button id="adminEndBtn" onclick="manualEndTournament()" class="btn-active bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow whitespace-nowrap">
                                 ⏹ 大会終了
                             </button>
                         </div>
@@ -135,36 +201,91 @@
             </section>
 
             <!-- 中央の丸いカウントボタン -->
-            <section class="flex flex-col items-center justify-center my-auto w-full space-y-4">
-                <div class="relative w-56 h-56 flex items-center justify-center">
-                    <div class="absolute inset-0 rounded-full bg-emerald-500/15 border border-emerald-400/30 pulse-effect pointer-events-none"></div>
+            <section class="flex flex-col items-center justify-center my-auto w-full space-y-3">
+                <div class="relative counter-stage flex items-center justify-center">
+                    <div id="counterPulseRing" class="absolute inset-0 rounded-full bg-emerald-500/15 border border-emerald-400/30 pulse-effect pointer-events-none"></div>
                     <button id="mainCircleBtn" onclick="incrementCount()"
-                            class="btn-active counter-circle w-full h-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 border-4 border-emerald-300/70 text-slate-950 flex flex-col items-center justify-center select-none active:brightness-110">
-                        <span class="text-xs font-black tracking-widest uppercase text-emerald-950/90 mb-1">たなごちゃんです</span>
-                        <span id="activeTotalDisplay" class="text-6xl font-mono font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]">0</span>
-                        <span class="text-xs font-extrabold text-emerald-100 mt-1 bg-slate-950/35 px-3 py-0.5 rounded-full">匹</span>
+                            class="btn-active counter-circle w-full h-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 border-4 border-emerald-300/70 text-slate-950 flex flex-col items-center justify-center select-none active:brightness-110 px-2 text-center">
+                        <span id="counterSubLabel" class="text-[11px] font-black tracking-wider text-emerald-950/90 mb-0.5 truncate max-w-full">開始前です</span>
+                        <span id="activeTotalDisplay" class="counter-num font-mono font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]">0</span>
+                        <span class="text-[11px] font-extrabold text-emerald-100 mt-0.5 bg-slate-950/35 px-2.5 py-0.5 rounded-full">匹</span>
                     </button>
                 </div>
 
                 <!-- マイナス調整ボタン -->
-                <div class="flex items-center justify-center w-full max-w-xs pt-1">
-                    <button onclick="decrementCount()" class="btn-active w-full bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 px-4 rounded-xl text-xs font-bold shadow">
+                <div class="flex items-center justify-center w-full max-w-xs">
+                    <button id="decrementBtn" onclick="decrementCount()" class="btn-active w-full bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2 px-4 rounded-xl text-xs font-bold shadow">
                         ➖ 1減らす (-1)
                     </button>
                 </div>
             </section>
 
             <!-- アクションボタンエリア -->
-            <section class="space-y-2 mt-2">
-                <div class="grid grid-cols-2 gap-3">
-                    <button onclick="openRankingModal()" class="btn-active bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 px-4 rounded-xl text-sm shadow-lg flex items-center justify-center space-x-1"><span>🏆 ランキング</span></button>
-                    <button onclick="syncWithCloud()" class="btn-active bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-emerald-400 font-bold py-3 px-4 rounded-xl text-sm shadow flex items-center justify-center space-x-1"><span>🔄 最新に同期</span></button>
+            <section class="space-y-2">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="openRankingModal()" class="btn-active bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs shadow-lg flex items-center justify-center space-x-1 whitespace-nowrap"><span>🏆 ランキング</span></button>
+                    <button onclick="syncWithCloud()" class="btn-active bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-emerald-400 font-bold py-2.5 px-3 rounded-xl text-xs shadow flex items-center justify-center space-x-1 whitespace-nowrap"><span>🔄 最新に同期</span></button>
                 </div>
                 <!-- 管理者用初期化ボタン（管理者・本部でのみ表示） -->
-                <button id="adminClearBtn" onclick="clearCloudSpreadsheet()" class="w-full btn-active bg-rose-950/70 hover:bg-rose-900/70 border border-rose-900/60 text-rose-300 font-bold py-3 px-4 rounded-xl text-sm shadow hidden flex items-center justify-center space-x-1"><span>🗑️ スプレッドシート全データ初期化</span></button>
+                <button id="adminClearBtn" onclick="clearCloudSpreadsheet()" class="w-full btn-active bg-rose-950/70 hover:bg-rose-900/70 border border-rose-900/60 text-rose-300 font-bold py-2.5 px-3 rounded-xl text-xs shadow hidden flex items-center justify-center space-x-1"><span>🗑️ スプレッドシート全データ初期化</span></button>
             </section>
         </div>
     </main>
+
+    <!-- 会員管理モーダル（管理者・本部のみ） -->
+    <div id="memberManageModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/50">
+                <h2 class="font-bold text-slate-100 text-sm">👥 会員管理（追加・削除）</h2>
+                <button onclick="closeMemberManageModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-4 flex-grow text-xs">
+                <form onsubmit="handleAddOrUpdateMember(event)" class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                    <div class="font-bold text-emerald-300">➕ 会員ID・PASS・選手名の追加／更新</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="newMemberId" class="block text-[11px] text-slate-400 mb-1">会員ID</label>
+                            <input type="text" id="newMemberId" placeholder="例: member03"
+                                   class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label for="newMemberPass" class="block text-[11px] text-slate-400 mb-1">パスワード（PASS）</label>
+                            <input type="text" id="newMemberPass" placeholder="例: pass123"
+                                   class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="col-span-2">
+                            <label for="newMemberName" class="block text-[11px] text-slate-400 mb-1">選手名（表示名）</label>
+                            <input type="text" id="newMemberName" placeholder="例: 選手C"
+                                   class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label for="newMemberRole" class="block text-[11px] text-slate-400 mb-1">権限</label>
+                            <select id="newMemberRole" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
+                                <option value="member">一般</option>
+                                <option value="admin">管理者</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p id="memberFormError" class="text-[11px] text-rose-400 font-bold hidden"></p>
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded-lg text-xs shadow">
+                        登録・更新する
+                    </button>
+                </form>
+
+                <div class="space-y-2">
+                    <div class="font-bold text-slate-300">登録済み会員一覧</div>
+                    <div id="memberManageList" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div class="p-3 border-t border-slate-800 bg-slate-950/50 flex justify-end">
+                <button onclick="closeMemberManageModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-1.5 rounded-lg text-xs font-bold">閉じる</button>
+            </div>
+        </div>
+    </div>
 
     <!-- 大会開始・終了時刻設定モーダル -->
     <div id="scheduleModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
@@ -182,7 +303,7 @@
                     <label for="endTimeInput" class="block text-slate-400 font-bold mb-1">大会終了時刻</label>
                     <input type="time" id="endTimeInput" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
                 </div>
-                <p class="text-[11px] text-slate-400">指定時刻になると自動で開始・終了音声が流れます。</p>
+                <p class="text-[11px] text-slate-400">開始時刻前および終了時刻後はカウント操作が停止します。</p>
             </div>
             <div class="grid grid-cols-2 gap-2 pt-1">
                 <button onclick="clearScheduleTimes()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs">クリア</button>
@@ -213,10 +334,82 @@
     <script>
         const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxIAIE6DiCkN09j6AYFrMuXedNaB3-t1iQ8W5gHT9coTQb29yGzLb0MwF__k6CxGNwZ/exec";
 
-        let assignedName = localStorage.getItem('tanago_assigned_name') || "";
+        // 携帯電話の文字サイズ拡大（アクセシビリティ/フォントサイズ設定）を自動検知してレイアウト補正
+        function applyFontScaleGuard() {
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;font-size:1rem;line-height:1;';
+            probe.textContent = 'M';
+            document.body.appendChild(probe);
+            const computedRemPx = parseFloat(window.getComputedStyle(probe).fontSize) || 16;
+            document.body.removeChild(probe);
+
+            const scale = Math.max(1, Math.min(2.2, computedRemPx / 16));
+            document.documentElement.style.setProperty('--font-scale', scale.toFixed(3));
+
+            if (scale > 1.12) {
+                document.body.classList.add('large-text-mode');
+            } else {
+                document.body.classList.remove('large-text-mode');
+            }
+        }
+
+        const DEFAULT_MEMBERS = [
+            { id: "admin", pass: "1234", name: "管理者", role: "admin" },
+            { id: "honbu", pass: "5678", name: "本部", role: "admin" },
+            { id: "member01", pass: "tanago", name: "選手A", role: "member" },
+            { id: "member02", pass: "tanago", name: "選手B", role: "member" }
+        ];
+
+        function loadMembersList() {
+            try {
+                const raw = localStorage.getItem('tanago_members_list');
+                if (!raw) {
+                    localStorage.setItem('tanago_members_list', JSON.stringify(DEFAULT_MEMBERS));
+                    return [...DEFAULT_MEMBERS];
+                }
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                return [...DEFAULT_MEMBERS];
+            } catch (e) {
+                return [...DEFAULT_MEMBERS];
+            }
+        }
+
+        function saveMembersList(list) {
+            localStorage.setItem('tanago_members_list', JSON.stringify(list));
+            syncMembersToCloud(list);
+        }
+
+        async function syncMembersToCloud(list) {
+            try {
+                await fetch(GAS_API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'saveMembers',
+                        memberId: currentMember ? currentMember.id : 'admin',
+                        members: list
+                    })
+                });
+            } catch (e) {
+                console.warn('会員リストのクラウド送信に失敗:', e);
+            }
+        }
+
+        let membersList = loadMembersList();
+        let currentMember = loadSavedMember();
+        let assignedName = currentMember ? currentMember.name : "";
         let tournamentData = { participants: [] };
         let wakeLock = null;
         let isWakeLockEnabled = true;
+
+        // 非タッチ入力（キー・リモコン・音声認識）状態
+        let lastRemoteTriggerAt = 0;
+        const REMOTE_DEBOUNCE_MS = 350;
+        let speechRecognition = null;
+        let isSpeechRecEnabled = false;
+        let lastSpeechTriggerAt = 0;
 
         // 大会開始・終了時刻スケジュール状態
         let scheduleStartTime = localStorage.getItem('tanago_schedule_start') || "";
@@ -252,6 +445,400 @@
         const poolIndices = {};
         const loadErrors = {};
 
+        function isTournamentRunning(now = new Date()) {
+            if (tournamentPhase === "ended") return false;
+            if (tournamentPhase === "running") return true;
+            const startDate = parseTimeToTodayDate(scheduleStartTime, now);
+            const endDate = parseTimeToTodayDate(scheduleEndTime, now);
+            if (startDate && now >= startDate && (!endDate || now < endDate)) {
+                return true;
+            }
+            return false;
+        }
+
+        function getBlockedReasonText(now = new Date()) {
+            if (tournamentPhase === "ended") return "大会終了のためカウントできません";
+            const endDate = parseTimeToTodayDate(scheduleEndTime, now);
+            if (endDate && now >= endDate) return "終了時刻を過ぎたためカウントできません";
+            return "大会開始前のためカウントできません";
+        }
+
+        function updateCounterLockUI(now = new Date()) {
+            const running = isTournamentRunning(now);
+            const mainBtn = document.getElementById('mainCircleBtn');
+            const decBtn = document.getElementById('decrementBtn');
+            const subLabel = document.getElementById('counterSubLabel');
+            const pulseRing = document.getElementById('counterPulseRing');
+
+            if (!mainBtn || !decBtn || !subLabel) return;
+
+            if (running) {
+                mainBtn.disabled = false;
+                decBtn.disabled = false;
+                mainBtn.classList.remove('opacity-45', 'grayscale', 'cursor-not-allowed');
+                decBtn.classList.remove('opacity-45', 'cursor-not-allowed');
+                if (pulseRing) pulseRing.classList.remove('hidden');
+                subLabel.innerText = "たなごちゃんです";
+            } else {
+                mainBtn.disabled = true;
+                decBtn.disabled = true;
+                mainBtn.classList.add('opacity-45', 'grayscale', 'cursor-not-allowed');
+                decBtn.classList.add('opacity-45', 'cursor-not-allowed');
+                if (pulseRing) pulseRing.classList.add('hidden');
+                const isEnded = (tournamentPhase === "ended") ||
+                    (parseTimeToTodayDate(scheduleEndTime, now) && now >= parseTimeToTodayDate(scheduleEndTime, now));
+                subLabel.innerText = isEnded ? "終了しました" : "開始前です";
+            }
+        }
+
+        function setLastKeyStatus(text) {
+            const el = document.getElementById('lastKeyStatus');
+            if (el) el.innerText = text;
+        }
+
+        function triggerRemoteIncrement(sourceLabel) {
+            if (!currentMember) return;
+            if (!isTournamentRunning()) {
+                setLastKeyStatus(`${sourceLabel}（停止中）`);
+                showToast(getBlockedReasonText());
+                return;
+            }
+            const now = Date.now();
+            if (now - lastRemoteTriggerAt < REMOTE_DEBOUNCE_MS) return;
+            lastRemoteTriggerAt = now;
+            setLastKeyStatus(`${sourceLabel} で +1`);
+            incrementCount();
+        }
+
+        document.addEventListener('keydown', (event) => {
+            if (!currentMember) return;
+            const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+            if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
+
+            const plusKeys = [' ', 'Spacebar', 'Enter', 'ArrowUp', 'MediaTrackNext', 'AudioVolumeUp'];
+            const minusKeys = ['Backspace', 'ArrowDown', 'MediaTrackPrevious'];
+
+            if (plusKeys.includes(event.key) || plusKeys.includes(event.code)) {
+                event.preventDefault();
+                triggerRemoteIncrement(`キー[${event.code || event.key}]`);
+            } else if (minusKeys.includes(event.key) || minusKeys.includes(event.code)) {
+                event.preventDefault();
+                if (!isTournamentRunning()) {
+                    showToast(getBlockedReasonText());
+                    return;
+                }
+                setLastKeyStatus(`キー[${event.code || event.key}] で -1`);
+                decrementCount();
+            }
+        });
+
+        function toggleSpeechRecognition() {
+            if (!currentMember) return;
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const btn = document.getElementById('speechRecBtn');
+
+            if (!SpeechRec) {
+                showToast('このブラウザは音声認識に非対応です');
+                return;
+            }
+
+            if (isSpeechRecEnabled) {
+                isSpeechRecEnabled = false;
+                if (speechRecognition) {
+                    try { speechRecognition.stop(); } catch (e) {}
+                }
+                if (btn) {
+                    btn.innerText = "🎤 音声認識:OFF";
+                    btn.className = "px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold shrink-0 whitespace-nowrap";
+                }
+                showToast('音声認識を停止しました');
+                return;
+            }
+
+            if (!speechRecognition) {
+                speechRecognition = new SpeechRec();
+                speechRecognition.lang = 'ja-JP';
+                speechRecognition.continuous = true;
+                speechRecognition.interimResults = false;
+
+                speechRecognition.onresult = (event) => {
+                    if (!isSpeechRecEnabled || !currentMember) return;
+                    const lastIdx = event.results.length - 1;
+                    const transcript = (event.results[lastIdx][0].transcript || '').trim();
+                    const keywords = ['カウント', 'たなご', 'はいった', '入った', 'いち', '1', 'プラス'];
+                    const hit = keywords.some(k => transcript.includes(k));
+                    const now = Date.now();
+                    if (hit && now - lastSpeechTriggerAt > 800) {
+                        lastSpeechTriggerAt = now;
+                        triggerRemoteIncrement(`音声「${transcript}」`);
+                    }
+                };
+
+                speechRecognition.onerror = () => {
+                    if (isSpeechRecEnabled) {
+                        setLastKeyStatus('音声認識: マイク待機中/再試行');
+                    }
+                };
+
+                speechRecognition.onend = () => {
+                    if (isSpeechRecEnabled && currentMember) {
+                        try { speechRecognition.start(); } catch (e) {}
+                    }
+                };
+            }
+
+            try {
+                isSpeechRecEnabled = true;
+                speechRecognition.start();
+                if (btn) {
+                    btn.innerText = "🎤 音声認識:ON";
+                    btn.className = "px-2 py-1 rounded-lg bg-emerald-950/90 border border-emerald-700/70 text-emerald-300 text-[10px] font-bold shrink-0 whitespace-nowrap";
+                }
+                setLastKeyStatus('音声認識ON（開催中のみ反応）');
+                showToast('音声認識を開始しました');
+            } catch (e) {
+                isSpeechRecEnabled = false;
+                showToast('マイク許可を確認してください');
+            }
+        }
+
+        function loadSavedMember() {
+            try {
+                const raw = localStorage.getItem('tanago_auth_member');
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.id && parsed.name) return parsed;
+                return null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function saveMemberSession(member) {
+            localStorage.setItem('tanago_auth_member', JSON.stringify(member));
+        }
+
+        function clearMemberSession() {
+            localStorage.removeItem('tanago_auth_member');
+        }
+
+        async function verifyMemberCredentials(memberId, password) {
+            membersList = loadMembersList();
+            try {
+                const res = await fetch(GAS_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'login',
+                        id: memberId,
+                        pass: password
+                    })
+                });
+                if (res.ok) {
+                    const text = await res.text();
+                    try {
+                        const json = JSON.parse(text);
+                        if (json && json.authorized === true && json.member) {
+                            return {
+                                id: String(json.member.id || memberId),
+                                name: String(json.member.name || memberId),
+                                role: json.member.role === 'admin' ? 'admin' : 'member'
+                            };
+                        }
+                        if (json && json.authorized === false) {
+                            const localMatch = membersList.find(
+                                m => m.id.toLowerCase() === memberId.toLowerCase() && m.pass === password
+                            );
+                            return localMatch ? { id: localMatch.id, name: localMatch.name, role: localMatch.role } : null;
+                        }
+                    } catch (parseErr) {}
+                }
+            } catch (networkErr) {}
+
+            const matched = membersList.find(
+                m => m.id.toLowerCase() === memberId.toLowerCase() && m.pass === password
+            );
+            if (!matched) return null;
+            return {
+                id: matched.id,
+                name: matched.name,
+                role: matched.role
+            };
+        }
+
+        async function handleMemberLogin(event) {
+            event.preventDefault();
+            const idInput = document.getElementById('loginIdInput');
+            const passInput = document.getElementById('loginPassInput');
+            const errEl = document.getElementById('loginErrorMsg');
+            const submitBtn = document.getElementById('loginSubmitBtn');
+
+            const idVal = idInput.value.trim();
+            const passVal = passInput.value;
+
+            errEl.classList.add('hidden');
+            errEl.innerText = '';
+
+            if (!idVal || !passVal) {
+                errEl.innerText = '会員IDとパスワードの両方を入力してください。';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.innerText = '認証中...';
+
+            const authed = await verifyMemberCredentials(idVal, passVal);
+
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'ログインして開始';
+
+            if (!authed) {
+                errEl.innerText = '会員IDまたはパスワードが正しくありません。';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            currentMember = authed;
+            assignedName = authed.name;
+            saveMemberSession(authed);
+            passInput.value = '';
+            await checkAuthState();
+            showToast(`${authed.name} としてログインしました`);
+        }
+
+        function logoutMember() {
+            if (!confirm('ログアウトしますか？')) return;
+            if (isSpeechRecEnabled && speechRecognition) {
+                isSpeechRecEnabled = false;
+                try { speechRecognition.stop(); } catch (e) {}
+            }
+            currentMember = null;
+            assignedName = "";
+            clearMemberSession();
+            closeMemberManageModal();
+            checkAuthState();
+            showToast('ログアウトしました');
+        }
+
+        function openMemberManageModal() {
+            if (!isAdmin()) {
+                showToast('管理者権限が必要です');
+                return;
+            }
+            membersList = loadMembersList();
+            document.getElementById('memberFormError').classList.add('hidden');
+            renderMemberManageList();
+            document.getElementById('memberManageModal').classList.remove('hidden');
+        }
+
+        function closeMemberManageModal() {
+            document.getElementById('memberManageModal').classList.add('hidden');
+        }
+
+        function renderMemberManageList() {
+            const container = document.getElementById('memberManageList');
+            if (!container) return;
+
+            if (!membersList || membersList.length === 0) {
+                container.innerHTML = `<div class="text-center py-4 text-slate-500">登録会員がありません</div>`;
+                return;
+            }
+
+            container.innerHTML = membersList.map((m) => {
+                const isSelf = currentMember && currentMember.id === m.id;
+                const roleLabel = m.role === 'admin'
+                    ? `<span class="text-[10px] bg-amber-950 text-amber-300 border border-amber-700/60 px-1.5 py-0.5 rounded font-bold">管理者</span>`
+                    : `<span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-bold">一般</span>`;
+                return `
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center space-x-1.5">
+                                <span class="font-bold text-emerald-300 truncate">${escapeHtml(m.name)}</span>
+                                ${roleLabel}
+                            </div>
+                            <div class="text-[11px] font-mono text-slate-400 truncate">
+                                ID: ${escapeHtml(m.id)} / PASS: ${escapeHtml(m.pass)}
+                            </div>
+                        </div>
+                        ${isSelf
+                            ? `<span class="text-[10px] text-slate-500 shrink-0 px-2">ログイン中</span>`
+                            : `<button onclick="deleteMember('${escapeJsAttr(m.id)}')" class="bg-rose-950 hover:bg-rose-900 border border-rose-800/70 text-rose-300 text-[11px] font-bold px-2.5 py-1.5 rounded-lg shrink-0">削除</button>`
+                        }
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleAddOrUpdateMember(event) {
+            event.preventDefault();
+            if (!isAdmin()) return;
+
+            const idInput = document.getElementById('newMemberId');
+            const passInput = document.getElementById('newMemberPass');
+            const nameInput = document.getElementById('newMemberName');
+            const roleSelect = document.getElementById('newMemberRole');
+            const errEl = document.getElementById('memberFormError');
+
+            const idVal = idInput.value.trim();
+            const passVal = passInput.value.trim();
+            const nameVal = nameInput.value.trim();
+            const roleVal = roleSelect.value === 'admin' ? 'admin' : 'member';
+
+            errEl.classList.add('hidden');
+            if (!idVal || !passVal || !nameVal) {
+                errEl.innerText = '会員ID・パスワード・選手名のすべてを入力してください。';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const existingIdx = membersList.findIndex(m => m.id.toLowerCase() === idVal.toLowerCase());
+            const entry = { id: idVal, pass: passVal, name: nameVal, role: roleVal };
+
+            if (existingIdx >= 0) {
+                membersList[existingIdx] = entry;
+                showToast(`${nameVal}（ID: ${idVal}）を更新しました`);
+            } else {
+                membersList.push(entry);
+                showToast(`${nameVal}（ID: ${idVal}）を追加しました`);
+            }
+
+            saveMembersList(membersList);
+            idInput.value = '';
+            passInput.value = '';
+            nameInput.value = '';
+            roleSelect.value = 'member';
+            renderMemberManageList();
+        }
+
+        function deleteMember(memberId) {
+            if (!isAdmin()) return;
+            if (currentMember && currentMember.id === memberId) {
+                showToast('現在ログイン中のアカウントは削除できません');
+                return;
+            }
+            const target = membersList.find(m => m.id === memberId);
+            const label = target ? `${target.name}（ID: ${target.id}）` : `ID: ${memberId}`;
+            if (!confirm(`${label} を削除しますか？`)) return;
+
+            membersList = membersList.filter(m => m.id !== memberId);
+            saveMembersList(membersList);
+            renderMemberManageList();
+            showToast(`${label} を削除しました`);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function escapeJsAttr(str) {
+            return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
         function applyBgImage(dataUrl) {
             const body = document.getElementById('appBody');
             const clearBtn = document.getElementById('clearBgBtn');
@@ -267,6 +854,7 @@
         }
 
         function triggerBgImagePicker() {
+            if (!currentMember) return;
             const input = document.getElementById('bgImageInput');
             if (input) {
                 input.value = "";
@@ -357,14 +945,14 @@
             const btn = document.getElementById('voiceToggleBtn');
             if (voiceEnabled) {
                 btn.innerText = "🔊音声:ON";
-                btn.className = "px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow";
+                btn.className = "px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap";
                 showToast("音声読み上げ：ON");
             } else {
                 if ('speechSynthesis' in window) {
                     window.speechSynthesis.cancel();
                 }
                 btn.innerText = "🔇音声:OFF";
-                btn.className = "px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold shadow";
+                btn.className = "px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold shadow whitespace-nowrap";
                 showToast("音声読み上げ：OFF");
             }
         }
@@ -451,6 +1039,7 @@
         }
 
         function openScheduleModal() {
+            if (!isAdmin()) return;
             document.getElementById('startTimeInput').value = scheduleStartTime;
             document.getElementById('endTimeInput').value = scheduleEndTime;
             document.getElementById('scheduleModal').classList.remove('hidden');
@@ -495,24 +1084,30 @@
         }
 
         function manualStartTournament() {
+            if (!isAdmin()) return;
             const dayKey = getTodayKey();
             tournamentPhase = "running";
             autoStartTriggeredForDay = dayKey;
             updateScheduleUI();
             playSoundKey('start', true, '大会開始です', 'normal');
-            showToast('📢 大会開始！');
+            showToast('📢 大会開始（カウント有効）！');
         }
 
         function manualEndTournament() {
+            if (!isAdmin()) return;
             const dayKey = getTodayKey();
             tournamentPhase = "ended";
             autoEndTriggeredForDay = dayKey;
             updateScheduleUI();
             playSoundKey('end', true, '大会終了です', 'normal');
-            showToast('⏹ 大会終了！');
+            showToast('⏹ 大会終了（カウント停止）！');
         }
 
         function checkScheduleTick() {
+            if (!currentMember) {
+                updateScheduleUI();
+                return;
+            }
             const now = new Date();
             const dayKey = getTodayKey(now);
             const startDate = parseTimeToTodayDate(scheduleStartTime, now);
@@ -523,7 +1118,7 @@
                 if (tournamentPhase !== "ended") {
                     tournamentPhase = "running";
                     playSoundKey('start', true, '大会開始です', 'normal');
-                    showToast('📢 開始時刻になりました！');
+                    showToast('📢 開始時刻になりました（カウント有効）！');
                 }
             }
 
@@ -531,7 +1126,7 @@
                 autoEndTriggeredForDay = dayKey;
                 tournamentPhase = "ended";
                 playSoundKey('end', true, '大会終了です', 'normal');
-                showToast('⏹ 終了時刻になりました！');
+                showToast('⏹ 終了時刻になりました（カウント停止）！');
             }
 
             updateScheduleUI(now);
@@ -550,36 +1145,40 @@
             const startDate = parseTimeToTodayDate(scheduleStartTime, now);
             const endDate = parseTimeToTodayDate(scheduleEndTime, now);
 
-            if (tournamentPhase === "ended") {
+            if (tournamentPhase === "ended" || (endDate && now >= endDate && tournamentPhase !== "running")) {
                 badgeEl.innerText = "終了";
-                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700/60";
+                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700/60 shrink-0";
                 cdEl.innerText = "00:00";
+                updateCounterLockUI(now);
                 return;
             }
 
             if (tournamentPhase === "running" || (startDate && now >= startDate && (!endDate || now < endDate))) {
                 badgeEl.innerText = "開催中";
-                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/60";
+                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/60 shrink-0";
                 if (endDate) {
                     const diffSec = Math.max(0, Math.floor((endDate - now) / 1000));
                     cdEl.innerText = `残 ${formatDurationMMSS(diffSec)}`;
                 } else {
                     cdEl.innerText = "進行中";
                 }
+                updateCounterLockUI(now);
                 return;
             }
 
             if (startDate && now < startDate) {
                 badgeEl.innerText = "開始待ち";
-                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/60";
+                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/60 shrink-0";
                 const diffSec = Math.max(0, Math.floor((startDate - now) / 1000));
                 cdEl.innerText = `始 ${formatDurationMMSS(diffSec)}`;
+                updateCounterLockUI(now);
                 return;
             }
 
             badgeEl.innerText = "待機中";
-            badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400";
+            badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0";
             cdEl.innerText = "--:--";
+            updateCounterLockUI(now);
         }
 
         function speakTanagoForTotal(totalCount) {
@@ -634,11 +1233,15 @@
             playSoundKey('normal', false, 'たなごちゃんです', 'normal');
         }
 
+        window.addEventListener('resize', applyFontScaleGuard);
+        window.addEventListener('orientationchange', applyFontScaleGuard);
+
         window.onload = () => {
+            applyFontScaleGuard();
             applyBgImage(bgImageDataUrl);
             updateScheduleUI();
             setInterval(checkScheduleTick, 1000);
-            checkTerminalSetup();
+            checkAuthState();
             requestWakeLock();
             if ('speechSynthesis' in window) {
                 window.speechSynthesis.getVoices();
@@ -666,15 +1269,15 @@
                 isWakeLockEnabled = false;
                 document.getElementById('wakeLockStatus').innerText = "スリープ防止: 停止中";
                 document.getElementById('wakeLockToggleBtn').innerText = "💡常時点灯OFF";
-                document.getElementById('wakeLockToggleBtn').className = "px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold shadow";
-                document.getElementById('wakeLockBadge').className = "bg-slate-700 text-slate-300 p-1.5 rounded-lg font-black text-xs";
+                document.getElementById('wakeLockToggleBtn').className = "px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold shadow whitespace-nowrap";
+                document.getElementById('wakeLockBadge').className = "bg-slate-700 text-slate-300 p-1.5 rounded-lg font-black text-xs shrink-0";
                 showToast('スリープ防止をOFFにしました');
             } else {
                 isWakeLockEnabled = true;
                 await requestWakeLock();
                 document.getElementById('wakeLockToggleBtn').innerText = "💡常時点灯ON";
-                document.getElementById('wakeLockToggleBtn').className = "px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow";
-                document.getElementById('wakeLockBadge').className = "bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs";
+                document.getElementById('wakeLockToggleBtn').className = "px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap";
+                document.getElementById('wakeLockBadge').className = "bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0";
                 showToast('スリープ防止をONにしました');
             }
         }
@@ -701,7 +1304,8 @@
         }
 
         function isAdmin() {
-            return assignedName === "管理者" || assignedName === "本部";
+            if (!currentMember) return false;
+            return currentMember.role === "admin" || assignedName === "管理者" || assignedName === "本部";
         }
 
         function toggleScreenLock() {
@@ -714,14 +1318,15 @@
             }
         }
 
-        async function checkTerminalSetup() {
-            if (!assignedName) {
-                document.getElementById('setupSection').classList.remove('hidden');
+        async function checkAuthState() {
+            if (!currentMember) {
+                document.getElementById('loginSection').classList.remove('hidden');
                 document.getElementById('mainSection').classList.add('hidden');
             } else {
-                document.getElementById('setupSection').classList.add('hidden');
+                document.getElementById('loginSection').classList.add('hidden');
                 document.getElementById('mainSection').classList.remove('hidden');
                 document.getElementById('assignedParticipantName').innerText = assignedName;
+                document.getElementById('memberIdBadge').innerText = `ID: ${currentMember.id}`;
 
                 const clearBtn = document.getElementById('adminClearBtn');
                 const scheduleControls = document.getElementById('adminScheduleControls');
@@ -733,34 +1338,15 @@
                     scheduleControls.classList.add('hidden');
                 }
 
+                applyFontScaleGuard();
+                updateScheduleUI();
+                ensureAssignedInCloud();
                 await syncWithCloud();
             }
         }
 
-        async function registerTerminalParticipant() {
-            const input = document.getElementById('terminalParticipantInput');
-            const name = input.value.trim();
-            if (!name) {
-                showToast('名前を入力してください');
-                return;
-            }
-            assignedName = name;
-            localStorage.setItem('tanago_assigned_name', assignedName);
-            
-            ensureAssignedInCloud();
-            await checkTerminalSetup();
-            showToast(`${assignedName} として登録しました`);
-        }
-
-        function changeAssignedParticipant() {
-            if (confirm("この端末の登録名を変更しますか？")) {
-                localStorage.removeItem('tanago_assigned_name');
-                assignedName = "";
-                checkTerminalSetup();
-            }
-        }
-
         function ensureAssignedInCloud() {
+            if (!assignedName) return;
             let p = tournamentData.participants.find(item => item.name === assignedName);
             if (!p) {
                 tournamentData.participants.push({
@@ -785,6 +1371,7 @@
         }
 
         async function syncWithCloud() {
+            if (!currentMember) return;
             showToast('同期中...');
             try {
                 const response = await fetch(GAS_API_URL);
@@ -805,12 +1392,16 @@
         }
 
         async function saveToCloud() {
+            if (!currentMember) return;
             try {
                 await fetch(GAS_API_URL, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(tournamentData)
+                    body: JSON.stringify({
+                        memberId: currentMember.id,
+                        participants: tournamentData.participants
+                    })
                 });
             } catch (err) {
                 console.error("保存エラー:", err);
@@ -818,6 +1409,14 @@
         }
 
         function incrementCount() {
+            if (!currentMember) {
+                showToast('ログインしてください');
+                return;
+            }
+            if (!isTournamentRunning()) {
+                showToast(getBlockedReasonText());
+                return;
+            }
             const p = getMyParticipant();
             p.counts.unknown = (p.counts.unknown || 0) + 1;
             const total = getTotalCount(p);
@@ -828,6 +1427,11 @@
         }
 
         function decrementCount() {
+            if (!currentMember) return;
+            if (!isTournamentRunning()) {
+                showToast(getBlockedReasonText());
+                return;
+            }
             const p = getMyParticipant();
             if ((p.counts.unknown || 0) > 0) {
                 p.counts.unknown--;
@@ -849,11 +1453,17 @@
         }
 
         function updateUI() {
+            if (!currentMember) return;
             const p = getMyParticipant();
             document.getElementById('activeTotalDisplay').innerText = getTotalCount(p);
+            updateCounterLockUI();
         }
 
         async function openRankingModal() {
+            if (!currentMember) {
+                showToast('会員ログインが必要です');
+                return;
+            }
             await syncWithCloud();
             const container = document.getElementById('rankingList');
             const sorted = [...tournamentData.participants]
@@ -894,7 +1504,7 @@
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: "clear" })
+                    body: JSON.stringify({ action: "clear", memberId: currentMember.id })
                 });
                 tournamentData.participants = [];
                 ensureAssignedInCloud();
