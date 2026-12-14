@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-    <title>タナゴ釣り大会 カウンター（大会用・文字サイズ自動対応）</title>
+    <title>タナゴ釣り大会 カウンター（大会用）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
@@ -111,49 +111,43 @@
 
     <main class="flex-grow max-w-md w-full mx-auto px-3.5 py-3 flex flex-col justify-between gap-3 relative z-10">
 
-        <!-- 会員ログイン画面 -->
-        <section id="loginSection" class="bg-slate-900/95 backdrop-blur-sm rounded-2xl p-5 border border-slate-800 shadow-xl my-auto">
+        <!-- 選手名選択・入力画面（初回のみ表示） -->
+        <section id="nameSetupSection" class="bg-slate-900/95 backdrop-blur-sm rounded-2xl p-5 border border-slate-800 shadow-xl my-auto hidden">
             <div class="flex items-center space-x-2 mb-2">
-                <span class="text-xl">🪪</span>
-                <h2 class="font-bold text-base text-slate-100">大会用 会員専用ログイン</h2>
+                <span class="text-xl">🎣</span>
+                <h2 class="font-bold text-base text-slate-100">参加選手名の設定</h2>
             </div>
             <p class="text-xs text-slate-400 mb-4 leading-relaxed">
-                登録済みの会員IDとパスワードを入力してください。認証された会員のみカウント操作と集計が利用できます。
+                あなたの選手名を入力して開始してください（管理者・本部操作を行う場合は「管理者」または「本部」と入力）。
             </p>
-            <form onsubmit="handleMemberLogin(event)" class="space-y-3">
+            <form onsubmit="handleNameSubmit(event)" class="space-y-3">
                 <div>
-                    <label for="loginIdInput" class="block text-xs font-bold text-slate-300 mb-1">会員ID</label>
-                    <input type="text" id="loginIdInput" autocomplete="username" placeholder="会員IDを入力"
+                    <label for="playerNameInput" class="block text-xs font-bold text-slate-300 mb-1">選手名</label>
+                    <input type="text" id="playerNameInput" placeholder="例: 山田太郎"
                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
                 </div>
-                <div>
-                    <label for="loginPassInput" class="block text-xs font-bold text-slate-300 mb-1">パスワード（PASS）</label>
-                    <input type="password" id="loginPassInput" autocomplete="current-password" placeholder="パスワードを入力"
-                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                </div>
-                <p id="loginErrorMsg" class="text-xs text-rose-400 font-bold hidden"></p>
-                <button type="submit" id="loginSubmitBtn"
+                <p id="nameErrorMsg" class="text-xs text-rose-400 font-bold hidden"></p>
+                <button type="submit"
                         class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm shadow-lg">
-                    ログインして開始
+                    この名前で開始
                 </button>
             </form>
         </section>
 
         <!-- メインカウント画面 -->
-        <div id="mainSection" class="flex flex-col justify-between flex-grow gap-3 hidden">
+        <div id="mainSection" class="flex flex-col justify-between flex-grow gap-3">
             <section class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-3.5 border border-slate-800 shadow-lg flex flex-col gap-2.5">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="min-w-0">
-                        <span class="text-[10px] text-slate-400 uppercase font-bold block">ログイン中の会員・選手</span>
+                        <span class="text-[10px] text-slate-400 uppercase font-bold block">参加選手</span>
                         <div class="flex items-center space-x-1.5 flex-wrap">
                             <span id="assignedParticipantName" class="text-sm font-extrabold text-emerald-300 truncate">-</span>
-                            <span id="memberIdBadge" class="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">-</span>
                         </div>
                     </div>
                     <div class="flex items-center space-x-1 shrink-0">
                         <button onclick="triggerBgImagePicker()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded-lg font-bold whitespace-nowrap">🖼 背景</button>
                         <button id="clearBgBtn" onclick="clearBgImage()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-400 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">解除</button>
-                        <button onclick="logoutMember()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-rose-300 px-2 py-1 rounded-lg font-bold whitespace-nowrap">ログアウト</button>
+                        <button onclick="resetPlayerName()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-lg font-bold whitespace-nowrap">名前変更</button>
                     </div>
                 </div>
                 <input type="file" id="bgImageInput" accept="image/*" class="hidden" onchange="handleBgImageChange(event)">
@@ -183,9 +177,6 @@
                         <div class="flex items-center space-x-1 flex-wrap gap-1">
                             <button onclick="openScheduleModal()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2 py-1 rounded font-bold whitespace-nowrap">
                                 🕒 時刻設定
-                            </button>
-                            <button onclick="openMemberManageModal()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 px-2 py-1 rounded font-bold whitespace-nowrap">
-                                👥 会員管理
                             </button>
                         </div>
                         <div class="flex items-center space-x-1 flex-wrap gap-1">
@@ -231,61 +222,6 @@
             </section>
         </div>
     </main>
-
-    <!-- 会員管理モーダル（管理者・本部のみ） -->
-    <div id="memberManageModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/50">
-                <h2 class="font-bold text-slate-100 text-sm">👥 会員管理（追加・削除）</h2>
-                <button onclick="closeMemberManageModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
-            </div>
-
-            <div class="p-4 overflow-y-auto space-y-4 flex-grow text-xs">
-                <form onsubmit="handleAddOrUpdateMember(event)" class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
-                    <div class="font-bold text-emerald-300">➕ 会員ID・PASS・選手名の追加／更新</div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label for="newMemberId" class="block text-[11px] text-slate-400 mb-1">会員ID</label>
-                            <input type="text" id="newMemberId" placeholder="例: member03"
-                                   class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
-                        </div>
-                        <div>
-                            <label for="newMemberPass" class="block text-[11px] text-slate-400 mb-1">パスワード（PASS）</label>
-                            <input type="text" id="newMemberPass" placeholder="例: pass123"
-                                   class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-3 gap-2">
-                        <div class="col-span-2">
-                            <label for="newMemberName" class="block text-[11px] text-slate-400 mb-1">選手名（表示名）</label>
-                            <input type="text" id="newMemberName" placeholder="例: 選手C"
-                                   class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
-                        </div>
-                        <div>
-                            <label for="newMemberRole" class="block text-[11px] text-slate-400 mb-1">権限</label>
-                            <select id="newMemberRole" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
-                                <option value="member">一般</option>
-                                <option value="admin">管理者</option>
-                            </select>
-                        </div>
-                    </div>
-                    <p id="memberFormError" class="text-[11px] text-rose-400 font-bold hidden"></p>
-                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded-lg text-xs shadow">
-                        登録・更新する
-                    </button>
-                </form>
-
-                <div class="space-y-2">
-                    <div class="font-bold text-slate-300">登録済み会員一覧</div>
-                    <div id="memberManageList" class="space-y-2"></div>
-                </div>
-            </div>
-
-            <div class="p-3 border-t border-slate-800 bg-slate-950/50 flex justify-end">
-                <button onclick="closeMemberManageModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-1.5 rounded-lg text-xs font-bold">閉じる</button>
-            </div>
-        </div>
-    </div>
 
     <!-- 大会開始・終了時刻設定モーダル -->
     <div id="scheduleModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
@@ -353,53 +289,7 @@
             }
         }
 
-        const DEFAULT_MEMBERS = [
-            { id: "admin", pass: "1234", name: "管理者", role: "admin" },
-            { id: "honbu", pass: "5678", name: "本部", role: "admin" },
-            { id: "member01", pass: "tanago", name: "選手A", role: "member" },
-            { id: "member02", pass: "tanago", name: "選手B", role: "member" }
-        ];
-
-        function loadMembersList() {
-            try {
-                const raw = localStorage.getItem('tanago_members_list');
-                if (!raw) {
-                    localStorage.setItem('tanago_members_list', JSON.stringify(DEFAULT_MEMBERS));
-                    return [...DEFAULT_MEMBERS];
-                }
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-                return [...DEFAULT_MEMBERS];
-            } catch (e) {
-                return [...DEFAULT_MEMBERS];
-            }
-        }
-
-        function saveMembersList(list) {
-            localStorage.setItem('tanago_members_list', JSON.stringify(list));
-            syncMembersToCloud(list);
-        }
-
-        async function syncMembersToCloud(list) {
-            try {
-                await fetch(GAS_API_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'saveMembers',
-                        memberId: currentMember ? currentMember.id : 'admin',
-                        members: list
-                    })
-                });
-            } catch (e) {
-                console.warn('会員リストのクラウド送信に失敗:', e);
-            }
-        }
-
-        let membersList = loadMembersList();
-        let currentMember = loadSavedMember();
-        let assignedName = currentMember ? currentMember.name : "";
+        let assignedName = localStorage.getItem('tanago_player_name') || "";
         let tournamentData = { participants: [] };
         let wakeLock = null;
         let isWakeLockEnabled = true;
@@ -497,7 +387,7 @@
         }
 
         function triggerRemoteIncrement(sourceLabel) {
-            if (!currentMember) return;
+            if (!assignedName) return;
             if (!isTournamentRunning()) {
                 setLastKeyStatus(`${sourceLabel}（停止中）`);
                 showToast(getBlockedReasonText());
@@ -511,7 +401,7 @@
         }
 
         document.addEventListener('keydown', (event) => {
-            if (!currentMember) return;
+            if (!assignedName) return;
             const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
             if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
 
@@ -533,7 +423,7 @@
         });
 
         function toggleSpeechRecognition() {
-            if (!currentMember) return;
+            if (!assignedName) return;
             const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
             const btn = document.getElementById('speechRecBtn');
 
@@ -562,7 +452,7 @@
                 speechRecognition.interimResults = false;
 
                 speechRecognition.onresult = (event) => {
-                    if (!isSpeechRecEnabled || !currentMember) return;
+                    if (!isSpeechRecEnabled || !assignedName) return;
                     const lastIdx = event.results.length - 1;
                     const transcript = (event.results[lastIdx][0].transcript || '').trim();
                     const keywords = ['カウント', 'たなご', 'はいった', '入った', 'いち', '1', 'プラス'];
@@ -581,7 +471,7 @@
                 };
 
                 speechRecognition.onend = () => {
-                    if (isSpeechRecEnabled && currentMember) {
+                    if (isSpeechRecEnabled && assignedName) {
                         try { speechRecognition.start(); } catch (e) {}
                     }
                 };
@@ -602,241 +492,34 @@
             }
         }
 
-        function loadSavedMember() {
-            try {
-                const raw = localStorage.getItem('tanago_auth_member');
-                if (!raw) return null;
-                const parsed = JSON.parse(raw);
-                if (parsed && parsed.id && parsed.name) return parsed;
-                return null;
-            } catch (e) {
-                return null;
-            }
-        }
-
-        function saveMemberSession(member) {
-            localStorage.setItem('tanago_auth_member', JSON.stringify(member));
-        }
-
-        function clearMemberSession() {
-            localStorage.removeItem('tanago_auth_member');
-        }
-
-        async function verifyMemberCredentials(memberId, password) {
-            membersList = loadMembersList();
-            try {
-                const res = await fetch(GAS_API_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'login',
-                        id: memberId,
-                        pass: password
-                    })
-                });
-                if (res.ok) {
-                    const text = await res.text();
-                    try {
-                        const json = JSON.parse(text);
-                        if (json && json.authorized === true && json.member) {
-                            return {
-                                id: String(json.member.id || memberId),
-                                name: String(json.member.name || memberId),
-                                role: json.member.role === 'admin' ? 'admin' : 'member'
-                            };
-                        }
-                        if (json && json.authorized === false) {
-                            const localMatch = membersList.find(
-                                m => m.id.toLowerCase() === memberId.toLowerCase() && m.pass === password
-                            );
-                            return localMatch ? { id: localMatch.id, name: localMatch.name, role: localMatch.role } : null;
-                        }
-                    } catch (parseErr) {}
-                }
-            } catch (networkErr) {}
-
-            const matched = membersList.find(
-                m => m.id.toLowerCase() === memberId.toLowerCase() && m.pass === password
-            );
-            if (!matched) return null;
-            return {
-                id: matched.id,
-                name: matched.name,
-                role: matched.role
-            };
-        }
-
-        async function handleMemberLogin(event) {
+        function handleNameSubmit(event) {
             event.preventDefault();
-            const idInput = document.getElementById('loginIdInput');
-            const passInput = document.getElementById('loginPassInput');
-            const errEl = document.getElementById('loginErrorMsg');
-            const submitBtn = document.getElementById('loginSubmitBtn');
-
-            const idVal = idInput.value.trim();
-            const passVal = passInput.value;
+            const input = document.getElementById('playerNameInput');
+            const errEl = document.getElementById('nameErrorMsg');
+            const nameVal = input.value.trim();
 
             errEl.classList.add('hidden');
-            errEl.innerText = '';
-
-            if (!idVal || !passVal) {
-                errEl.innerText = '会員IDとパスワードの両方を入力してください。';
+            if (!nameVal) {
+                errEl.innerText = '選手名を入力してください。';
                 errEl.classList.remove('hidden');
                 return;
             }
 
-            submitBtn.disabled = true;
-            submitBtn.innerText = '認証中...';
-
-            const authed = await verifyMemberCredentials(idVal, passVal);
-
-            submitBtn.disabled = false;
-            submitBtn.innerText = 'ログインして開始';
-
-            if (!authed) {
-                errEl.innerText = '会員IDまたはパスワードが正しくありません。';
-                errEl.classList.remove('hidden');
-                return;
-            }
-
-            currentMember = authed;
-            assignedName = authed.name;
-            saveMemberSession(authed);
-            passInput.value = '';
-            await checkAuthState();
-            showToast(`${authed.name} としてログインしました`);
+            assignedName = nameVal;
+            localStorage.setItem('tanago_player_name', assignedName);
+            initPlayerView();
+            showToast(`${assignedName} で開始しました`);
         }
 
-        function logoutMember() {
-            if (!confirm('ログアウトしますか？')) return;
+        function resetPlayerName() {
+            if (!confirm('参加選手名を変更しますか？')) return;
             if (isSpeechRecEnabled && speechRecognition) {
                 isSpeechRecEnabled = false;
                 try { speechRecognition.stop(); } catch (e) {}
             }
-            currentMember = null;
             assignedName = "";
-            clearMemberSession();
-            closeMemberManageModal();
-            checkAuthState();
-            showToast('ログアウトしました');
-        }
-
-        function openMemberManageModal() {
-            if (!isAdmin()) {
-                showToast('管理者権限が必要です');
-                return;
-            }
-            membersList = loadMembersList();
-            document.getElementById('memberFormError').classList.add('hidden');
-            renderMemberManageList();
-            document.getElementById('memberManageModal').classList.remove('hidden');
-        }
-
-        function closeMemberManageModal() {
-            document.getElementById('memberManageModal').classList.add('hidden');
-        }
-
-        function renderMemberManageList() {
-            const container = document.getElementById('memberManageList');
-            if (!container) return;
-
-            if (!membersList || membersList.length === 0) {
-                container.innerHTML = `<div class="text-center py-4 text-slate-500">登録会員がありません</div>`;
-                return;
-            }
-
-            container.innerHTML = membersList.map((m) => {
-                const isSelf = currentMember && currentMember.id === m.id;
-                const roleLabel = m.role === 'admin'
-                    ? `<span class="text-[10px] bg-amber-950 text-amber-300 border border-amber-700/60 px-1.5 py-0.5 rounded font-bold">管理者</span>`
-                    : `<span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-bold">一般</span>`;
-                return `
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <div class="flex items-center space-x-1.5">
-                                <span class="font-bold text-emerald-300 truncate">${escapeHtml(m.name)}</span>
-                                ${roleLabel}
-                            </div>
-                            <div class="text-[11px] font-mono text-slate-400 truncate">
-                                ID: ${escapeHtml(m.id)} / PASS: ${escapeHtml(m.pass)}
-                            </div>
-                        </div>
-                        ${isSelf
-                            ? `<span class="text-[10px] text-slate-500 shrink-0 px-2">ログイン中</span>`
-                            : `<button onclick="deleteMember('${escapeJsAttr(m.id)}')" class="bg-rose-950 hover:bg-rose-900 border border-rose-800/70 text-rose-300 text-[11px] font-bold px-2.5 py-1.5 rounded-lg shrink-0">削除</button>`
-                        }
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function handleAddOrUpdateMember(event) {
-            event.preventDefault();
-            if (!isAdmin()) return;
-
-            const idInput = document.getElementById('newMemberId');
-            const passInput = document.getElementById('newMemberPass');
-            const nameInput = document.getElementById('newMemberName');
-            const roleSelect = document.getElementById('newMemberRole');
-            const errEl = document.getElementById('memberFormError');
-
-            const idVal = idInput.value.trim();
-            const passVal = passInput.value.trim();
-            const nameVal = nameInput.value.trim();
-            const roleVal = roleSelect.value === 'admin' ? 'admin' : 'member';
-
-            errEl.classList.add('hidden');
-            if (!idVal || !passVal || !nameVal) {
-                errEl.innerText = '会員ID・パスワード・選手名のすべてを入力してください。';
-                errEl.classList.remove('hidden');
-                return;
-            }
-
-            const existingIdx = membersList.findIndex(m => m.id.toLowerCase() === idVal.toLowerCase());
-            const entry = { id: idVal, pass: passVal, name: nameVal, role: roleVal };
-
-            if (existingIdx >= 0) {
-                membersList[existingIdx] = entry;
-                showToast(`${nameVal}（ID: ${idVal}）を更新しました`);
-            } else {
-                membersList.push(entry);
-                showToast(`${nameVal}（ID: ${idVal}）を追加しました`);
-            }
-
-            saveMembersList(membersList);
-            idInput.value = '';
-            passInput.value = '';
-            nameInput.value = '';
-            roleSelect.value = 'member';
-            renderMemberManageList();
-        }
-
-        function deleteMember(memberId) {
-            if (!isAdmin()) return;
-            if (currentMember && currentMember.id === memberId) {
-                showToast('現在ログイン中のアカウントは削除できません');
-                return;
-            }
-            const target = membersList.find(m => m.id === memberId);
-            const label = target ? `${target.name}（ID: ${target.id}）` : `ID: ${memberId}`;
-            if (!confirm(`${label} を削除しますか？`)) return;
-
-            membersList = membersList.filter(m => m.id !== memberId);
-            saveMembersList(membersList);
-            renderMemberManageList();
-            showToast(`${label} を削除しました`);
-        }
-
-        function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
-        function escapeJsAttr(str) {
-            return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            localStorage.removeItem('tanago_player_name');
+            initPlayerView();
         }
 
         function applyBgImage(dataUrl) {
@@ -854,7 +537,7 @@
         }
 
         function triggerBgImagePicker() {
-            if (!currentMember) return;
+            if (!assignedName) return;
             const input = document.getElementById('bgImageInput');
             if (input) {
                 input.value = "";
@@ -1104,7 +787,7 @@
         }
 
         function checkScheduleTick() {
-            if (!currentMember) {
+            if (!assignedName) {
                 updateScheduleUI();
                 return;
             }
@@ -1241,7 +924,7 @@
             applyBgImage(bgImageDataUrl);
             updateScheduleUI();
             setInterval(checkScheduleTick, 1000);
-            checkAuthState();
+            initPlayerView();
             requestWakeLock();
             if ('speechSynthesis' in window) {
                 window.speechSynthesis.getVoices();
@@ -1304,8 +987,7 @@
         }
 
         function isAdmin() {
-            if (!currentMember) return false;
-            return currentMember.role === "admin" || assignedName === "管理者" || assignedName === "本部";
+            return assignedName === "管理者" || assignedName === "本部";
         }
 
         function toggleScreenLock() {
@@ -1318,15 +1000,14 @@
             }
         }
 
-        async function checkAuthState() {
-            if (!currentMember) {
-                document.getElementById('loginSection').classList.remove('hidden');
+        async function initPlayerView() {
+            if (!assignedName) {
+                document.getElementById('nameSetupSection').classList.remove('hidden');
                 document.getElementById('mainSection').classList.add('hidden');
             } else {
-                document.getElementById('loginSection').classList.add('hidden');
+                document.getElementById('nameSetupSection').classList.add('hidden');
                 document.getElementById('mainSection').classList.remove('hidden');
                 document.getElementById('assignedParticipantName').innerText = assignedName;
-                document.getElementById('memberIdBadge').innerText = `ID: ${currentMember.id}`;
 
                 const clearBtn = document.getElementById('adminClearBtn');
                 const scheduleControls = document.getElementById('adminScheduleControls');
@@ -1371,7 +1052,7 @@
         }
 
         async function syncWithCloud() {
-            if (!currentMember) return;
+            if (!assignedName) return;
             showToast('同期中...');
             try {
                 const response = await fetch(GAS_API_URL);
@@ -1392,14 +1073,13 @@
         }
 
         async function saveToCloud() {
-            if (!currentMember) return;
+            if (!assignedName) return;
             try {
                 await fetch(GAS_API_URL, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        memberId: currentMember.id,
                         participants: tournamentData.participants
                     })
                 });
@@ -1409,8 +1089,8 @@
         }
 
         function incrementCount() {
-            if (!currentMember) {
-                showToast('ログインしてください');
+            if (!assignedName) {
+                showToast('選手名を設定してください');
                 return;
             }
             if (!isTournamentRunning()) {
@@ -1427,7 +1107,7 @@
         }
 
         function decrementCount() {
-            if (!currentMember) return;
+            if (!assignedName) return;
             if (!isTournamentRunning()) {
                 showToast(getBlockedReasonText());
                 return;
@@ -1453,15 +1133,15 @@
         }
 
         function updateUI() {
-            if (!currentMember) return;
+            if (!assignedName) return;
             const p = getMyParticipant();
             document.getElementById('activeTotalDisplay').innerText = getTotalCount(p);
             updateCounterLockUI();
         }
 
         async function openRankingModal() {
-            if (!currentMember) {
-                showToast('会員ログインが必要です');
+            if (!assignedName) {
+                showToast('先に選手名を入力してください');
                 return;
             }
             await syncWithCloud();
@@ -1504,7 +1184,7 @@
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: "clear", memberId: currentMember.id })
+                    body: JSON.stringify({ action: "clear" })
                 });
                 tournamentData.participants = [];
                 ensureAssignedInCloud();
