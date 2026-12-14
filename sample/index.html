@@ -387,6 +387,10 @@
             ryome: './sounds/ryome.m4a',
             tsunuke: './sounds/tsunuke.m4a',
             1soku: './sounds/1soku.m4a'
+            2soku: './sounds/1soku.m4a'
+            3soku: './sounds/1soku.m4a'
+            4soku: './sounds/1soku.m4a'
+            5soku: './sounds/1soku.m4a'　
         };
 
         // 音声キーごとにプールを作成
@@ -617,6 +621,7 @@
                 triggerFireworks(totalCount);
             }
 
+            function speakTanagoForTotal(totalCount) {
             if (totalCount === 1) {
                 playSoundKey('katame', true, 'かためです', 'normal');
                 return;
@@ -643,15 +648,40 @@
             }
 
             if (totalCount === 200) {
-                speakText('二そくです', true);
+                speakText('2soku', true, '二そくです', true);
                 return;
             }
-
+            
             if (totalCount === 250) {
                 speakText('二そくはんです', true);
                 return;
             }
 
+            if (totalCount === 300) {
+                speakText('3soku', true, '三そくです', true);
+                return;
+            }
+            
+            if (totalCount === 350) {
+                speakText('三そくはんです', true);
+                return;
+            }
+
+            if (totalCount === 400) {
+                speakText('4soku', true, '四そくです', true);
+                return;
+            }
+
+            if (totalCount === 450) {
+                speakText('四そくはんです', true);
+                return;
+            }
+
+            if (totalCount === 500) {
+                speakText('5soku', true, '五そくです', true);
+                return;
+            }
+            
             if (totalCount === 503) {
                 speakText('ごー丸さんです', true);
                 return;
