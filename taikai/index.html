@@ -1010,4 +1010,603 @@
                 sessionKey: ""
             }, { force: true, announce: false });
             document.getElementById('startTimeInput').value = "";
-            document.getElementById('
+            document.getElementById('endTimeInput').value = "";
+            closeScheduleModal();
+            pushScheduleToCloud();
+            showToast('時刻設定をクリアして全端末へ同期しました');
+        }
+
+        async function manualStartTournament() {
+            if (!isAdmin()) return;
+            const dayKey = getTodayKey();
+            const nowTs = Date.now();
+            scheduleUpdatedAt = nowTs;
+            currentSessionKey = `${dayKey}-manual-${nowTs}`;
+            autoStartTriggeredForDay = dayKey;
+            lastAnnouncedPhase = "running";
+
+            applyScheduleSnapshot({
+                startTime: scheduleStartTime,
+                endTime: scheduleEndTime,
+                phase: "running",
+                updatedAt: scheduleUpdatedAt,
+                dayKey,
+                sessionKey: currentSessionKey
+            }, { force: true, announce: false });
+
+            localStorage.setItem(LOCAL_RESET_SESSION_KEY, currentSessionKey);
+            await resetAllCountsToZero({ syncCloud: false, notify: false });
+            await pushScheduleToCloud();
+
+            playSoundKey('start', true, '大会開始です', 'normal');
+            showToast('📢 大会開始！カウンターを0にリセットしました');
+        }
+
+        async function manualEndTournament() {
+            if (!isAdmin()) return;
+            const dayKey = getTodayKey();
+            scheduleUpdatedAt = Date.now();
+            autoEndTriggeredForDay = dayKey;
+            lastAnnouncedPhase = "ended";
+            applyScheduleSnapshot({
+                startTime: scheduleStartTime,
+                endTime: scheduleEndTime,
+                phase: "ended",
+                updatedAt: scheduleUpdatedAt,
+                dayKey,
+                sessionKey: currentSessionKey
+            }, { force: true, announce: false });
+            await pushScheduleToCloud();
+            playSoundKey('end', true, '大会終了です', 'normal');
+            showToast('⏹ 大会終了を全端末へ同期しました！');
+        }
+
+        async function checkScheduleTick() {
+            if (!assignedName) {
+                updateScheduleUI();
+                return;
+            }
+            const now = new Date();
+            const dayKey = getTodayKey(now);
+            const startDate = parseTimeToTodayDate(scheduleStartTime, now);
+            const endDate = parseTimeToTodayDate(scheduleEndTime, now);
+
+            if (startDate && now >= startDate && autoStartTriggeredForDay !== dayKey) {
+                autoStartTriggeredForDay = dayKey;
+                if (tournamentPhase !== "ended") {
+                    const wasRunning = tournamentPhase === "running";
+                    tournamentPhase = "running";
+                    if (!currentSessionKey) {
+                        currentSessionKey = `${dayKey}-sched-${scheduleStartTime}-${scheduleUpdatedAt || 0}`;
+                    }
+                    saveLocalSchedule(getCurrentScheduleSnapshot());
+                    await handleStartResetIfNeeded(currentSessionKey, {
+                        syncCloud: true,
+                        notify: !wasRunning
+                    });
+                    if (lastAnnouncedPhase !== "running") {
+                        lastAnnouncedPhase = "running";
+                        playSoundKey('start', true, '大会開始です', 'normal');
+                        showToast('📢 開始時刻になりました（カウンター0リセット・有効）！');
+                    }
+                }
+            }
+
+            if (endDate && now >= endDate && autoEndTriggeredForDay !== dayKey) {
+                autoEndTriggeredForDay = dayKey;
+                tournamentPhase = "ended";
+                saveLocalSchedule(getCurrentScheduleSnapshot());
+                if (lastAnnouncedPhase !== "ended") {
+                    lastAnnouncedPhase = "ended";
+                    playSoundKey('end', true, '大会終了です', 'normal');
+                    showToast('⏹ 終了時刻になりました（カウント停止）！');
+                }
+            }
+
+            updateScheduleUI(now);
+        }
+
+        function updateScheduleUI(now = new Date()) {
+            const rangeEl = document.getElementById('scheduleRangeText');
+            const badgeEl = document.getElementById('scheduleStateBadge');
+            const cdEl = document.getElementById('scheduleCountdownText');
+            if (!rangeEl || !badgeEl || !cdEl) return;
+
+            const startText = scheduleStartTime || "--:--";
+            const endText = scheduleEndTime || "--:--";
+            rangeEl.innerText = `${startText} 〜 ${endText}`;
+
+            const startDate = parseTimeToTodayDate(scheduleStartTime, now);
+            const endDate = parseTimeToTodayDate(scheduleEndTime, now);
+
+            if (tournamentPhase === "ended" || (endDate && now >= endDate && tournamentPhase !== "running")) {
+                badgeEl.innerText = "終了";
+                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700/60 shrink-0";
+                cdEl.innerText = "00:00";
+                updateCounterLockUI(now);
+                return;
+            }
+
+            if (tournamentPhase === "running" || (startDate && now >= startDate && (!endDate || now < endDate))) {
+                badgeEl.innerText = "開催中";
+                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/60 shrink-0";
+                if (endDate) {
+                    const diffSec = Math.max(0, Math.floor((endDate - now) / 1000));
+                    cdEl.innerText = `残 ${formatDurationMMSS(diffSec)}`;
+                } else {
+                    cdEl.innerText = "進行中";
+                }
+                updateCounterLockUI(now);
+                return;
+            }
+
+            if (startDate && now < startDate) {
+                badgeEl.innerText = "開始待ち";
+                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/60 shrink-0";
+                const diffSec = Math.max(0, Math.floor((startDate - now) / 1000));
+                cdEl.innerText = `始 ${formatDurationMMSS(diffSec)}`;
+                updateCounterLockUI(now);
+                return;
+            }
+
+            badgeEl.innerText = "待機中";
+            badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0";
+            cdEl.innerText = "--:--";
+            updateCounterLockUI(now);
+        }
+
+        function speakTanagoForTotal(totalCount) {
+            if (!voiceEnabled) return;
+
+            if (totalCount === 1) {
+                playSoundKey('katame', true, 'かためです', 'normal');
+                return;
+            }
+            if (totalCount === 2) {
+                playSoundKey('ryome', true, 'りょうめです', 'normal');
+                return;
+            }
+            if (totalCount === 10) {
+                playSoundKey('tsunuke', true, 'つぬけです', 'normal');
+                return;
+            }
+            if (totalCount === 100) {
+                playSoundKey('1soku', true, '1そくです', 'normal');
+                return;
+            }
+            if (totalCount === 200) {
+                playSoundKey('2soku', true, '2そくです', 'normal');
+                return;
+            }
+            if (totalCount === 300) {
+                playSoundKey('3soku', true, '3そくです', 'normal');
+                return;
+            }
+            if (totalCount === 400) {
+                playSoundKey('4soku', true, '4そくです', 'normal');
+                return;
+            }
+            if (totalCount === 500) {
+                playSoundKey('5soku', true, '5そくです', 'normal');
+                return;
+            }
+            if (totalCount === 503) {
+                speakText('ごー丸さんです', true);
+                return;
+            }
+            if (totalCount >= 150 && totalCount % 50 === 0) {
+                const soku = Math.floor(totalCount / 100);
+                const isHan = (totalCount % 100) === 50;
+                const numbers = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+                const sokuStr = soku <= 10 ? numbers[soku] + 'そく' : soku + 'そく';
+                const textToSpeak = isHan ? `${sokuStr}はんです` : `${sokuStr}です`;
+                speakText(textToSpeak, true);
+                return;
+            }
+
+            playSoundKey('normal', false, 'たなごちゃんです', 'normal');
+        }
+
+        window.addEventListener('resize', applyFontScaleGuard);
+        window.addEventListener('orientationchange', applyFontScaleGuard);
+
+        window.onload = () => {
+            applyFontScaleGuard();
+            applyBgImage(bgImageDataUrl);
+            updateScheduleUI();
+            setInterval(checkScheduleTick, 1000);
+            setInterval(() => {
+                if (assignedName && document.visibilityState === 'visible') {
+                    syncWithCloud({ silent: true });
+                }
+            }, 5000);
+            initPlayerView();
+            requestWakeLock();
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
+        };
+
+        function goToAppSleep() {
+            document.getElementById('appSleepOverlay').classList.remove('hidden');
+        }
+
+        function wakeUpApp() {
+            document.getElementById('appSleepOverlay').classList.add('hidden');
+        }
+
+        async function toggleWakeLock() {
+            if (isWakeLockEnabled) {
+                if (wakeLock !== null) {
+                    try {
+                        await wakeLock.release();
+                        wakeLock = null;
+                    } catch (err) {
+                        console.error(err);
+                    }
+                }
+                isWakeLockEnabled = false;
+                document.getElementById('wakeLockStatus').innerText = "スリープ防止: 停止中";
+                document.getElementById('wakeLockToggleBtn').innerText = "💡常時点灯OFF";
+                document.getElementById('wakeLockToggleBtn').className = "px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold shadow whitespace-nowrap";
+                document.getElementById('wakeLockBadge').className = "bg-slate-700 text-slate-300 p-1.5 rounded-lg font-black text-xs shrink-0";
+                showToast('スリープ防止をOFFにしました');
+            } else {
+                isWakeLockEnabled = true;
+                await requestWakeLock();
+                document.getElementById('wakeLockToggleBtn').innerText = "💡常時点灯ON";
+                document.getElementById('wakeLockToggleBtn').className = "px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap";
+                document.getElementById('wakeLockBadge').className = "bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0";
+                showToast('スリープ防止をONにしました');
+            }
+        }
+
+        async function requestWakeLock() {
+            if (!isWakeLockEnabled) return;
+            if ('wakeLock' in navigator) {
+                try {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    document.getElementById('wakeLockStatus').innerText = "スリープ防止: 有効";
+                    
+                    document.addEventListener('visibilitychange', async () => {
+                        if (isWakeLockEnabled && wakeLock !== null && document.visibilityState === 'visible') {
+                            wakeLock = await navigator.wakeLock.request('screen');
+                        }
+                        if (assignedName && document.visibilityState === 'visible') {
+                            syncWithCloud({ silent: true });
+                        }
+                    });
+                } catch (err) {
+                    console.error(`${err.name}, ${err.message}`);
+                    document.getElementById('wakeLockStatus').innerText = "スリープ防止: 非対応/解除";
+                }
+            } else {
+                document.getElementById('wakeLockStatus').innerText = "スリープ防止: 非対応ブラウザ";
+            }
+        }
+
+        function isAdmin() {
+            return assignedName === "管理者" || assignedName === "本部";
+        }
+
+        function toggleScreenLock() {
+            const overlay = document.getElementById('screenLockOverlay');
+            overlay.classList.toggle('hidden');
+            if (!overlay.classList.contains('hidden')) {
+                showToast('画面をロックしました');
+            } else {
+                showToast('ロックを解除しました');
+            }
+        }
+
+        async function initPlayerView() {
+            if (!assignedName) {
+                document.getElementById('nameSetupSection').classList.remove('hidden');
+                document.getElementById('mainSection').classList.add('hidden');
+            } else {
+                document.getElementById('nameSetupSection').classList.add('hidden');
+                document.getElementById('mainSection').classList.remove('hidden');
+                document.getElementById('assignedParticipantName').innerText = assignedName;
+
+                const clearBtn = document.getElementById('adminClearBtn');
+                const scheduleControls = document.getElementById('adminScheduleControls');
+                if (isAdmin()) {
+                    clearBtn.classList.remove('hidden');
+                    scheduleControls.classList.remove('hidden');
+                } else {
+                    clearBtn.classList.add('hidden');
+                    scheduleControls.classList.add('hidden');
+                }
+
+                applyFontScaleGuard();
+                updateScheduleUI();
+                ensureAssignedInCloud();
+                updateUI();
+                await syncWithCloud();
+            }
+        }
+
+        function ensureAssignedInCloud() {
+            if (!assignedName) return;
+            let p = tournamentData.participants.find(item => item.name === assignedName);
+            if (!p) {
+                tournamentData.participants.push({
+                    name: assignedName,
+                    counts: { male: 0, female: 0, unknown: 0 }
+                });
+                saveLocalParticipants(tournamentData.participants);
+                saveToCloud();
+            } else {
+                p.counts = normalizeCounts(p.counts);
+            }
+        }
+
+        function getMyParticipant() {
+            let p = tournamentData.participants.find(item => item.name === assignedName);
+            if (!p) {
+                p = { name: assignedName, counts: { male: 0, female: 0, unknown: 0 } };
+                tournamentData.participants.push(p);
+            } else {
+                p.counts = normalizeCounts(p.counts);
+            }
+            return p;
+        }
+
+        function mergeParticipantsWithLocal(remoteList) {
+            const localList = loadLocalParticipants();
+            const map = new Map();
+
+            (Array.isArray(remoteList) ? remoteList : []).forEach((item) => {
+                const norm = normalizeParticipantEntry(item);
+                if (!norm) return;
+                map.set(norm.name, norm);
+            });
+
+            localList.forEach((localItem) => {
+                const existing = map.get(localItem.name);
+                if (!existing) {
+                    map.set(localItem.name, localItem);
+                    return;
+                }
+                const localTotal = getTotalCount(localItem);
+                const remoteTotal = getTotalCount(existing);
+                if (localTotal > remoteTotal) {
+                    map.set(localItem.name, {
+                        name: localItem.name,
+                        counts: normalizeCounts(localItem.counts)
+                    });
+                }
+            });
+
+            if (assignedName && !map.has(assignedName)) {
+                map.set(assignedName, {
+                    name: assignedName,
+                    counts: { male: 0, female: 0, unknown: 0 }
+                });
+            }
+
+            return Array.from(map.values());
+        }
+
+        function extractRemoteSchedule(data) {
+            if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+            if (data.schedule && typeof data.schedule === 'object') {
+                return data.schedule;
+            }
+            if ('phase' in data || 'startTime' in data || 'endTime' in data || 'scheduleStartTime' in data) {
+                return data;
+            }
+            return null;
+        }
+
+        async function syncWithCloud(options = {}) {
+            const silent = Boolean(options.silent);
+            if (!assignedName) return;
+            if (!silent) showToast('同期中...');
+            try {
+                const sep = GAS_API_URL.includes('?') ? '&' : '?';
+                const response = await fetch(`${GAS_API_URL}${sep}t=${Date.now()}`, { cache: 'no-store' });
+                const data = await response.json();
+
+                const remoteSched = extractRemoteSchedule(data);
+                if (remoteSched) {
+                    applyScheduleSnapshot(remoteSched, { announce: true });
+                }
+
+                const list = Array.isArray(data)
+                    ? data
+                    : (data && Array.isArray(data.participants) ? data.participants : null);
+
+                if (list) {
+                    const clearedAt = Number(localStorage.getItem(LOCAL_CLEARED_AT_KEY) || 0);
+                    const isRecentClear = clearedAt > 0 && (Date.now() - clearedAt < 10000);
+                    if (!isRecentClear) {
+                        tournamentData.participants = mergeParticipantsWithLocal(list);
+                        saveLocalParticipants(tournamentData.participants);
+                    }
+                }
+                ensureAssignedInCloud();
+                updateUI();
+                if (!silent) showToast('同期完了');
+            } catch (err) {
+                console.error("同期エラー:", err);
+                ensureAssignedInCloud();
+                updateUI();
+                if (!silent) showToast('ローカルデータ表示中（通信エラー）');
+            }
+        }
+
+        function saveToCloud() {
+            if (!assignedName) return Promise.resolve();
+            saveLocalParticipants(tournamentData.participants);
+            const payload = JSON.stringify({
+                participants: tournamentData.participants,
+                schedule: getCurrentScheduleSnapshot()
+            });
+
+            const task = pendingCloudSavePromise.catch(() => {}).then(async () => {
+                try {
+                    await fetch(GAS_API_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: payload
+                    });
+                } catch (err) {
+                    console.error("保存エラー:", err);
+                }
+            });
+
+            pendingCloudSavePromise = task;
+            return task;
+        }
+
+        function incrementCount() {
+            if (!assignedName) {
+                showToast('選手名を設定してください');
+                return;
+            }
+            if (!isTournamentRunning()) {
+                showToast(getBlockedReasonText());
+                return;
+            }
+            const p = getMyParticipant();
+            p.counts.unknown = (p.counts.unknown || 0) + 1;
+            const total = getTotalCount(p);
+            localStorage.removeItem(LOCAL_CLEARED_AT_KEY);
+            saveLocalParticipants(tournamentData.participants);
+            saveToCloud();
+            updateUI();
+            speakTanagoForTotal(total);
+            if ('vibrate' in navigator) navigator.vibrate(30);
+        }
+
+        function decrementCount() {
+            if (!assignedName) return;
+            if (!isTournamentRunning()) {
+                showToast(getBlockedReasonText());
+                return;
+            }
+            const p = getMyParticipant();
+            if ((p.counts.unknown || 0) > 0) {
+                p.counts.unknown--;
+            } else if ((p.counts.female || 0) > 0) {
+                p.counts.female--;
+            } else if ((p.counts.male || 0) > 0) {
+                p.counts.male--;
+            } else {
+                return;
+            }
+            saveLocalParticipants(tournamentData.participants);
+            saveToCloud();
+            updateUI();
+            if ('vibrate' in navigator) navigator.vibrate(30);
+        }
+
+        function getTotalCount(p) {
+            if (!p || !p.counts) return 0;
+            return (Number(p.counts.male) || 0) + (Number(p.counts.female) || 0) + (Number(p.counts.unknown) || 0);
+        }
+
+        function updateUI() {
+            if (!assignedName) return;
+            const p = getMyParticipant();
+            document.getElementById('activeTotalDisplay').innerText = getTotalCount(p);
+            updateCounterLockUI();
+        }
+
+        function renderRankingRows() {
+            const container = document.getElementById('rankingList');
+            const sorted = [...tournamentData.participants]
+                .filter(p => p.name !== "管理者" && p.name !== "本部")
+                .sort((a, b) => getTotalCount(b) - getTotalCount(a));
+
+            if (sorted.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">データがありません</div>`;
+                return;
+            }
+
+            container.innerHTML = sorted.map((p, index) => {
+                const total = getTotalCount(p);
+                const rankClass = index === 0 ? 'text-amber-400 font-black' : index === 1 ? 'text-slate-300 font-bold' : index === 2 ? 'text-amber-700 font-bold' : 'text-slate-400';
+                const isMe = p.name === assignedName;
+                return `
+                    <div class="bg-slate-950 border ${isMe ? 'border-emerald-700/70' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between text-xs">
+                        <div class="flex items-center space-x-3 min-w-0">
+                            <span class="text-base w-6 text-center shrink-0 ${rankClass}">#${index + 1}</span>
+                            <div class="font-bold text-slate-200 text-sm truncate">${escapeHtml(p.name)}</div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="text-lg font-black text-emerald-400">${total}</span><span class="text-slate-400 text-[10px]"> 匹</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        async function refreshRankingNow() {
+            await pendingCloudSavePromise.catch(() => {});
+            await syncWithCloud({ silent: false });
+            renderRankingRows();
+        }
+
+        async function openRankingModal() {
+            if (!assignedName) {
+                showToast('先に選手名を入力してください');
+                return;
+            }
+            ensureAssignedInCloud();
+            saveLocalParticipants(tournamentData.participants);
+            renderRankingRows();
+            document.getElementById('rankingModal').classList.remove('hidden');
+
+            await pendingCloudSavePromise.catch(() => {});
+            await new Promise(resolve => setTimeout(resolve, 450));
+            await syncWithCloud({ silent: true });
+            renderRankingRows();
+        }
+
+        function closeRankingModal() { document.getElementById('rankingModal').classList.add('hidden'); }
+
+        async function clearCloudSpreadsheet() {
+            if (!isAdmin()) {
+                alert("権限がありません");
+                return;
+            }
+            if (!confirm("本当にスプレッドシートの全データを初期化しますか？")) return;
+            try {
+                await fetch(GAS_API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: "clear" })
+                });
+                localStorage.setItem(LOCAL_CLEARED_AT_KEY, String(Date.now()));
+                tournamentData.participants = [];
+                saveLocalParticipants([]);
+                ensureAssignedInCloud();
+                updateUI();
+                showToast('初期化しました');
+            } catch (err) {
+                showToast('初期化失敗');
+            }
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            t.classList.remove('opacity-0');
+            t.classList.add('opacity-100');
+            setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0'); }, 1500);
+        }
+    </script>
+</body>
+</html>
