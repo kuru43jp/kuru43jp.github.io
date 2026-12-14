@@ -257,7 +257,7 @@
             </div>
             <div id="rankingList" class="p-4 overflow-y-auto space-y-2.5 flex-grow"></div>
             <div class="p-4 border-t border-slate-800 bg-slate-950/50 flex justify-between items-center">
-                <button onclick="syncWithCloud()" class="text-xs font-semibold text-emerald-400">🔄 最新に更新</button>
+                <button onclick="refreshRankingNow()" class="text-xs font-semibold text-emerald-400">🔄 最新に更新</button>
                 <button onclick="closeRankingModal()" class="bg-slate-800 text-slate-200 px-4 py-1.5 rounded-lg text-xs font-bold">閉じる</button>
             </div>
         </div>
@@ -269,6 +269,9 @@
 
     <script>
         const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxIAIE6DiCkN09j6AYFrMuXedNaB3-t1iQ8W5gHT9coTQb29yGzLb0MwF__k6CxGNwZ/exec";
+        const LOCAL_PARTICIPANTS_KEY = 'tanago_local_participants_v1';
+        const LOCAL_UPDATED_AT_KEY = 'tanago_local_updated_at_v1';
+        const LOCAL_CLEARED_AT_KEY = 'tanago_local_cleared_at_v1';
 
         // 携帯電話の文字サイズ拡大（アクセシビリティ/フォントサイズ設定）を自動検知してレイアウト補正
         function applyFontScaleGuard() {
@@ -289,8 +292,69 @@
             }
         }
 
+        function normalizeCounts(rawCounts) {
+            if (!rawCounts || typeof rawCounts !== 'object') {
+                return { male: 0, female: 0, unknown: 0 };
+            }
+            return {
+                male: Number(rawCounts.male) || 0,
+                female: Number(rawCounts.female) || 0,
+                unknown: Number(rawCounts.unknown) || 0
+            };
+        }
+
+        function normalizeParticipantEntry(item) {
+            if (!item || typeof item !== 'object') return null;
+            const name = String(item.name || item.playerName || item.participant || '').trim();
+            if (!name) return null;
+
+            if (item.counts && typeof item.counts === 'object') {
+                return {
+                    name,
+                    counts: normalizeCounts(item.counts)
+                };
+            }
+
+            const directTotal = Number(item.total ?? item.count ?? item.score ?? 0);
+            return {
+                name,
+                counts: {
+                    male: Number(item.male) || 0,
+                    female: Number(item.female) || 0,
+                    unknown: (Number(item.male) || 0) + (Number(item.female) || 0) > 0
+                        ? (Number(item.unknown) || 0)
+                        : (Number.isFinite(directTotal) ? Math.max(0, directTotal) : 0)
+                }
+            };
+        }
+
+        function loadLocalParticipants() {
+            try {
+                const raw = localStorage.getItem(LOCAL_PARTICIPANTS_KEY);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return [];
+                return parsed.map(normalizeParticipantEntry).filter(Boolean);
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveLocalParticipants(list) {
+            try {
+                const normalized = (Array.isArray(list) ? list : [])
+                    .map(normalizeParticipantEntry)
+                    .filter(Boolean);
+                localStorage.setItem(LOCAL_PARTICIPANTS_KEY, JSON.stringify(normalized));
+                localStorage.setItem(LOCAL_UPDATED_AT_KEY, String(Date.now()));
+            } catch (e) {
+                console.warn('ローカル保存に失敗:', e);
+            }
+        }
+
         let assignedName = localStorage.getItem('tanago_player_name') || "";
-        let tournamentData = { participants: [] };
+        let tournamentData = { participants: loadLocalParticipants() };
+        let pendingCloudSavePromise = Promise.resolve();
         let wakeLock = null;
         let isWakeLockEnabled = true;
 
@@ -1022,6 +1086,7 @@
                 applyFontScaleGuard();
                 updateScheduleUI();
                 ensureAssignedInCloud();
+                updateUI();
                 await syncWithCloud();
             }
         }
@@ -1034,9 +1099,10 @@
                     name: assignedName,
                     counts: { male: 0, female: 0, unknown: 0 }
                 });
+                saveLocalParticipants(tournamentData.participants);
                 saveToCloud();
-            } else if (!p.counts) {
-                p.counts = { male: 0, female: 0, unknown: 0 };
+            } else {
+                p.counts = normalizeCounts(p.counts);
             }
         }
 
@@ -1045,47 +1111,102 @@
             if (!p) {
                 p = { name: assignedName, counts: { male: 0, female: 0, unknown: 0 } };
                 tournamentData.participants.push(p);
-            } else if (!p.counts) {
-                p.counts = { male: 0, female: 0, unknown: 0 };
+            } else {
+                p.counts = normalizeCounts(p.counts);
             }
             return p;
         }
 
-        async function syncWithCloud() {
+        function mergeParticipantsWithLocal(remoteList) {
+            const localList = loadLocalParticipants();
+            const map = new Map();
+
+            (Array.isArray(remoteList) ? remoteList : []).forEach((item) => {
+                const norm = normalizeParticipantEntry(item);
+                if (!norm) return;
+                map.set(norm.name, norm);
+            });
+
+            localList.forEach((localItem) => {
+                const existing = map.get(localItem.name);
+                if (!existing) {
+                    map.set(localItem.name, localItem);
+                    return;
+                }
+                const localTotal = getTotalCount(localItem);
+                const remoteTotal = getTotalCount(existing);
+                // ローカル側の方が新しい/大きい場合は0巻き戻りを防止
+                if (localTotal > remoteTotal) {
+                    map.set(localItem.name, {
+                        name: localItem.name,
+                        counts: normalizeCounts(localItem.counts)
+                    });
+                }
+            });
+
+            if (assignedName && !map.has(assignedName)) {
+                map.set(assignedName, {
+                    name: assignedName,
+                    counts: { male: 0, female: 0, unknown: 0 }
+                });
+            }
+
+            return Array.from(map.values());
+        }
+
+        async function syncWithCloud(options = {}) {
+            const silent = Boolean(options.silent);
             if (!assignedName) return;
-            showToast('同期中...');
+            if (!silent) showToast('同期中...');
             try {
-                const response = await fetch(GAS_API_URL);
+                const sep = GAS_API_URL.includes('?') ? '&' : '?';
+                const response = await fetch(`${GAS_API_URL}${sep}t=${Date.now()}`, { cache: 'no-store' });
                 const data = await response.json();
-                if (data && Array.isArray(data)) {
-                    tournamentData.participants = data.map(item => ({
-                        name: item.name,
-                        counts: item.counts || { male: 0, female: 0, unknown: 0 }
-                    }));
+                const list = Array.isArray(data)
+                    ? data
+                    : (data && Array.isArray(data.participants) ? data.participants : null);
+
+                if (list) {
+                    const clearedAt = Number(localStorage.getItem(LOCAL_CLEARED_AT_KEY) || 0);
+                    const isRecentClear = clearedAt > 0 && (Date.now() - clearedAt < 10000);
+                    if (!isRecentClear) {
+                        tournamentData.participants = mergeParticipantsWithLocal(list);
+                        saveLocalParticipants(tournamentData.participants);
+                    }
                 }
                 ensureAssignedInCloud();
                 updateUI();
-                showToast('同期完了');
+                if (!silent) showToast('同期完了');
             } catch (err) {
                 console.error("同期エラー:", err);
-                showToast('同期失敗');
+                ensureAssignedInCloud();
+                updateUI();
+                if (!silent) showToast('ローカルデータ表示中（通信エラー）');
             }
         }
 
-        async function saveToCloud() {
-            if (!assignedName) return;
-            try {
-                await fetch(GAS_API_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        participants: tournamentData.participants
-                    })
-                });
-            } catch (err) {
-                console.error("保存エラー:", err);
-            }
+        function saveToCloud() {
+            if (!assignedName) return Promise.resolve();
+            saveLocalParticipants(tournamentData.participants);
+            const payload = JSON.stringify({
+                participants: tournamentData.participants
+            });
+
+            const task = pendingCloudSavePromise.catch(() => {}).then(async () => {
+                try {
+                    await fetch(GAS_API_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: payload
+                    });
+                } catch (err) {
+                    console.error("保存エラー:", err);
+                }
+            });
+
+            pendingCloudSavePromise = task;
+            return task;
         }
 
         function incrementCount() {
@@ -1100,6 +1221,8 @@
             const p = getMyParticipant();
             p.counts.unknown = (p.counts.unknown || 0) + 1;
             const total = getTotalCount(p);
+            localStorage.removeItem(LOCAL_CLEARED_AT_KEY);
+            saveLocalParticipants(tournamentData.participants);
             saveToCloud();
             updateUI();
             speakTanagoForTotal(total);
@@ -1122,6 +1245,7 @@
             } else {
                 return;
             }
+            saveLocalParticipants(tournamentData.participants);
             saveToCloud();
             updateUI();
             if ('vibrate' in navigator) navigator.vibrate(30);
@@ -1129,7 +1253,7 @@
 
         function getTotalCount(p) {
             if (!p || !p.counts) return 0;
-            return (p.counts.male || 0) + (p.counts.female || 0) + (p.counts.unknown || 0);
+            return (Number(p.counts.male) || 0) + (Number(p.counts.female) || 0) + (Number(p.counts.unknown) || 0);
         }
 
         function updateUI() {
@@ -1139,12 +1263,7 @@
             updateCounterLockUI();
         }
 
-        async function openRankingModal() {
-            if (!assignedName) {
-                showToast('先に選手名を入力してください');
-                return;
-            }
-            await syncWithCloud();
+        function renderRankingRows() {
             const container = document.getElementById('rankingList');
             const sorted = [...tournamentData.participants]
                 .filter(p => p.name !== "管理者" && p.name !== "本部")
@@ -1152,25 +1271,58 @@
 
             if (sorted.length === 0) {
                 container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">データがありません</div>`;
-            } else {
-                container.innerHTML = sorted.map((p, index) => {
-                    const total = getTotalCount(p);
-                    const rankClass = index === 0 ? 'text-amber-400 font-black' : index === 1 ? 'text-slate-300 font-bold' : index === 2 ? 'text-amber-700 font-bold' : 'text-slate-400';
-                    return `
-                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between text-xs">
-                            <div class="flex items-center space-x-3">
-                                <span class="text-base w-6 text-center ${rankClass}">#${index + 1}</span>
-                                <div class="font-bold text-slate-200 text-sm">${p.name}</div>
-                            </div>
-                            <div class="text-right">
-                                <span class="text-lg font-black text-emerald-400">${total}</span><span class="text-slate-400 text-[10px]"> 匹</span>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
+                return;
             }
-            document.getElementById('rankingModal').classList.remove('hidden');
+
+            container.innerHTML = sorted.map((p, index) => {
+                const total = getTotalCount(p);
+                const rankClass = index === 0 ? 'text-amber-400 font-black' : index === 1 ? 'text-slate-300 font-bold' : index === 2 ? 'text-amber-700 font-bold' : 'text-slate-400';
+                const isMe = p.name === assignedName;
+                return `
+                    <div class="bg-slate-950 border ${isMe ? 'border-emerald-700/70' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between text-xs">
+                        <div class="flex items-center space-x-3 min-w-0">
+                            <span class="text-base w-6 text-center shrink-0 ${rankClass}">#${index + 1}</span>
+                            <div class="font-bold text-slate-200 text-sm truncate">${escapeHtml(p.name)}</div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="text-lg font-black text-emerald-400">${total}</span><span class="text-slate-400 text-[10px]"> 匹</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        async function refreshRankingNow() {
+            await pendingCloudSavePromise.catch(() => {});
+            await syncWithCloud({ silent: false });
+            renderRankingRows();
+        }
+
+        async function openRankingModal() {
+            if (!assignedName) {
+                showToast('先に選手名を入力してください');
+                return;
+            }
+            ensureAssignedInCloud();
+            saveLocalParticipants(tournamentData.participants);
+            renderRankingRows();
+            document.getElementById('rankingModal').classList.remove('hidden');
+
+            // 直前の送信反映待ちを挟んでからクラウド同期
+            await pendingCloudSavePromise.catch(() => {});
+            await new Promise(resolve => setTimeout(resolve, 450));
+            await syncWithCloud({ silent: true });
+            renderRankingRows();
+        }
+
         function closeRankingModal() { document.getElementById('rankingModal').classList.add('hidden'); }
 
         async function clearCloudSpreadsheet() {
@@ -1183,10 +1335,12 @@
                 await fetch(GAS_API_URL, {
                     method: 'POST',
                     mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({ action: "clear" })
                 });
+                localStorage.setItem(LOCAL_CLEARED_AT_KEY, String(Date.now()));
                 tournamentData.participants = [];
+                saveLocalParticipants([]);
                 ensureAssignedInCloud();
                 updateUI();
                 showToast('初期化しました');
