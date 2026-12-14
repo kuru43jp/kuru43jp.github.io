@@ -191,7 +191,7 @@
                 </div>
             </section>
 
-            <!-- 中央の丸いカウントボタン -->
+            <!-- 中央の丸いカウントボタン（終了時は非表示） -->
             <section id="counterSection" class="flex flex-col items-center justify-center my-auto w-full space-y-3">
                 <div class="relative counter-stage flex items-center justify-center">
                     <div id="counterPulseRing" class="absolute inset-0 rounded-full bg-emerald-500/15 border border-emerald-400/30 pulse-effect pointer-events-none"></div>
@@ -209,6 +209,13 @@
                         ➖ 1減らす (-1)
                     </button>
                 </div>
+            </section>
+
+            <!-- 終了時案内バナー（終了中のみ表示） -->
+            <section id="endedNoticeSection" class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-5 border border-rose-900/60 shadow-xl my-auto text-center space-y-2 hidden">
+                <div class="text-2xl">🏁</div>
+                <h2 class="font-bold text-sm text-rose-300">大会は終了しました</h2>
+                <p class="text-xs text-slate-400">次の大会開始までカウント操作は停止しています。下の「🏆 ランキング」から結果をご確認ください。</p>
             </section>
 
             <!-- アクションボタンエリア -->
@@ -274,6 +281,7 @@
         const LOCAL_CLEARED_AT_KEY = 'tanago_local_cleared_at_v1';
         const LOCAL_SCHEDULE_KEY = 'tanago_local_schedule_v1';
         const LOCAL_RESET_SESSION_KEY = 'tanago_reset_session_v1';
+        const LOCAL_ENDED_LOCK_KEY = 'tanago_ended_lock_v1';
 
         function applyFontScaleGuard() {
             const probe = document.createElement('div');
@@ -403,6 +411,34 @@
             } catch (e) {}
         }
 
+        function loadEndedLockState() {
+            try {
+                const raw = localStorage.getItem(LOCAL_ENDED_LOCK_KEY);
+                if (!raw) return { locked: false, lockedAt: 0, sessionKey: "" };
+                const parsed = JSON.parse(raw);
+                return {
+                    locked: Boolean(parsed.locked),
+                    lockedAt: Number(parsed.lockedAt) || 0,
+                    sessionKey: String(parsed.sessionKey || "")
+                };
+            } catch (e) {
+                return { locked: false, lockedAt: 0, sessionKey: "" };
+            }
+        }
+
+        function setEndedLockState(locked, lockedAt = Date.now(), sessionKey = "") {
+            endedLockState = locked
+                ? { locked: true, lockedAt: Number(lockedAt) || Date.now(), sessionKey: String(sessionKey || "") }
+                : { locked: false, lockedAt: 0, sessionKey: "" };
+            try {
+                if (endedLockState.locked) {
+                    localStorage.setItem(LOCAL_ENDED_LOCK_KEY, JSON.stringify(endedLockState));
+                } else {
+                    localStorage.removeItem(LOCAL_ENDED_LOCK_KEY);
+                }
+            } catch (e) {}
+        }
+
         let assignedName = localStorage.getItem('tanago_player_name') || "";
         let tournamentData = { participants: loadLocalParticipants() };
         let pendingCloudSavePromise = Promise.resolve();
@@ -415,11 +451,12 @@
         let isSpeechRecEnabled = false;
         let lastSpeechTriggerAt = 0;
 
+        let endedLockState = loadEndedLockState();
         const initialSchedule = loadLocalSchedule();
         let scheduleStartTime = initialSchedule.startTime;
         let scheduleEndTime = initialSchedule.endTime;
-        let tournamentPhase = initialSchedule.phase;
-        let scheduleUpdatedAt = initialSchedule.updatedAt;
+        let tournamentPhase = endedLockState.locked ? "ended" : initialSchedule.phase;
+        let scheduleUpdatedAt = Math.max(initialSchedule.updatedAt || 0, endedLockState.lockedAt || 0);
         let currentSessionKey = initialSchedule.sessionKey || "";
         let autoStartTriggeredForDay = "";
         let autoEndTriggeredForDay = "";
@@ -492,7 +529,7 @@
         }
 
         function isTournamentEnded(now = new Date()) {
-            if (tournamentPhase === "ended") return true;
+            if (endedLockState.locked || tournamentPhase === "ended") return true;
             const endDate = parseTimeToTodayDate(scheduleEndTime, now);
             if (endDate && now >= endDate) return true;
             return false;
@@ -510,9 +547,7 @@
         }
 
         function getBlockedReasonText(now = new Date()) {
-            if (tournamentPhase === "ended") return "大会終了のためカウントできません";
-            const endDate = parseTimeToTodayDate(scheduleEndTime, now);
-            if (endDate && now >= endDate) return "終了時刻を過ぎたためカウントできません";
+            if (isTournamentEnded(now)) return "大会終了のため次の開始までカウントできません";
             return "大会開始前のためカウントできません";
         }
 
@@ -520,6 +555,7 @@
             const ended = isTournamentEnded(now);
             const running = isTournamentRunning(now);
             const counterSection = document.getElementById('counterSection');
+            const endedNoticeSection = document.getElementById('endedNoticeSection');
             const mainBtn = document.getElementById('mainCircleBtn');
             const decBtn = document.getElementById('decrementBtn');
             const subLabel = document.getElementById('counterSubLabel');
@@ -528,6 +564,9 @@
             if (counterSection) {
                 counterSection.classList.toggle('hidden', ended);
                 counterSection.setAttribute('aria-hidden', String(ended));
+            }
+            if (endedNoticeSection) {
+                endedNoticeSection.classList.toggle('hidden', !ended);
             }
 
             if (!mainBtn || !decBtn || !subLabel) return;
@@ -899,7 +938,7 @@
             return {
                 startTime: scheduleStartTime,
                 endTime: scheduleEndTime,
-                phase: tournamentPhase,
+                phase: endedLockState.locked ? "ended" : tournamentPhase,
                 updatedAt: scheduleUpdatedAt,
                 dayKey: getTodayKey(),
                 sessionKey: currentSessionKey
@@ -912,8 +951,28 @@
 
             const force = Boolean(options.force);
             const announce = options.announce !== false;
-            if (!force && norm.updatedAt > 0 && scheduleUpdatedAt > 0 && norm.updatedAt < scheduleUpdatedAt) {
-                return false;
+
+            if (!force) {
+                if (norm.updatedAt > 0 && scheduleUpdatedAt > 0 && norm.updatedAt < scheduleUpdatedAt) {
+                    return false;
+                }
+                // 一度終了ロックされたら、終了時刻より新しいタイムスタンプで「running」または新しいスケジュールが明示的に設定されるまで解除しない
+                if (endedLockState.locked && norm.phase !== "ended") {
+                    const isNewerThanEnd = norm.updatedAt > 0 && norm.updatedAt > endedLockState.lockedAt;
+                    const isNewSession = norm.sessionKey && norm.sessionKey !== endedLockState.sessionKey;
+                    if (!isNewerThanEnd && !isNewSession) {
+                        return false;
+                    }
+                    if (norm.phase === "running" || isNewerThanEnd) {
+                        setEndedLockState(false);
+                    }
+                }
+            } else {
+                if (norm.phase === "ended") {
+                    setEndedLockState(true, norm.updatedAt || Date.now(), norm.sessionKey || currentSessionKey);
+                } else {
+                    setEndedLockState(false);
+                }
             }
 
             const prevPhase = tournamentPhase;
@@ -922,9 +981,14 @@
 
             scheduleStartTime = norm.startTime;
             scheduleEndTime = norm.endTime;
-            tournamentPhase = norm.phase;
+            tournamentPhase = endedLockState.locked ? "ended" : norm.phase;
+
+            if (tournamentPhase === "ended" && !endedLockState.locked) {
+                setEndedLockState(true, norm.updatedAt || Date.now(), norm.sessionKey || currentSessionKey);
+            }
+
             if (norm.updatedAt > 0) {
-                scheduleUpdatedAt = norm.updatedAt;
+                scheduleUpdatedAt = Math.max(scheduleUpdatedAt, norm.updatedAt);
             }
             if (norm.sessionKey) {
                 currentSessionKey = norm.sessionKey;
@@ -954,7 +1018,7 @@
                     showToast('📢 大会開始が同期されました（カウント0リセット・有効）！');
                 } else if (tournamentPhase === "ended") {
                     playSoundKey('end', true, '大会終了です', 'normal');
-                    showToast('⏹ 大会終了が同期されました（カウント停止・非表示）！');
+                    showToast('⏹ 大会終了が同期されました（次の開始まで停止・非表示）！');
                 }
             }
             return true;
@@ -1001,6 +1065,7 @@
             scheduleUpdatedAt = Date.now();
             currentSessionKey = "";
             lastAnnouncedPhase = "";
+            setEndedLockState(false);
             applyScheduleSnapshot({
                 startTime: startVal,
                 endTime: endVal,
@@ -1011,7 +1076,7 @@
             }, { force: true, announce: false });
             closeScheduleModal();
             pushScheduleToCloud();
-            showToast('大会時刻を全端末へ同期しました');
+            showToast('新しい大会時刻を全端末へ同期しました');
         }
 
         function clearScheduleTimes() {
@@ -1019,6 +1084,7 @@
             scheduleUpdatedAt = Date.now();
             currentSessionKey = "";
             lastAnnouncedPhase = "";
+            setEndedLockState(false);
             applyScheduleSnapshot({
                 startTime: "",
                 endTime: "",
@@ -1042,6 +1108,7 @@
             currentSessionKey = `${dayKey}-manual-${nowTs}`;
             autoStartTriggeredForDay = dayKey;
             lastAnnouncedPhase = "running";
+            setEndedLockState(false);
 
             applyScheduleSnapshot({
                 startTime: scheduleStartTime,
@@ -1063,9 +1130,12 @@
         async function manualEndTournament() {
             if (!isAdmin()) return;
             const dayKey = getTodayKey();
-            scheduleUpdatedAt = Date.now();
+            const nowTs = Date.now();
+            scheduleUpdatedAt = nowTs;
             autoEndTriggeredForDay = dayKey;
             lastAnnouncedPhase = "ended";
+            setEndedLockState(true, nowTs, currentSessionKey);
+
             applyScheduleSnapshot({
                 startTime: scheduleStartTime,
                 endTime: scheduleEndTime,
@@ -1076,7 +1146,7 @@
             }, { force: true, announce: false });
             await pushScheduleToCloud();
             playSoundKey('end', true, '大会終了です', 'normal');
-            showToast('⏹ 大会終了を全端末へ同期しました！');
+            showToast('⏹ 大会終了（次の開始まで操作不可・非表示）を同期しました！');
         }
 
         async function checkScheduleTick() {
@@ -1089,9 +1159,9 @@
             const startDate = parseTimeToTodayDate(scheduleStartTime, now);
             const endDate = parseTimeToTodayDate(scheduleEndTime, now);
 
-            if (startDate && now >= startDate && autoStartTriggeredForDay !== dayKey) {
+            if (startDate && now >= startDate && (!endDate || now < endDate) && autoStartTriggeredForDay !== dayKey) {
                 autoStartTriggeredForDay = dayKey;
-                if (tournamentPhase !== "ended") {
+                if (!endedLockState.locked && tournamentPhase !== "ended") {
                     const wasRunning = tournamentPhase === "running";
                     tournamentPhase = "running";
                     if (!currentSessionKey) {
@@ -1112,12 +1182,15 @@
 
             if (endDate && now >= endDate && autoEndTriggeredForDay !== dayKey) {
                 autoEndTriggeredForDay = dayKey;
+                const nowTs = Date.now();
+                scheduleUpdatedAt = Math.max(scheduleUpdatedAt, nowTs);
                 tournamentPhase = "ended";
+                setEndedLockState(true, scheduleUpdatedAt, currentSessionKey);
                 saveLocalSchedule(getCurrentScheduleSnapshot());
                 if (lastAnnouncedPhase !== "ended") {
                     lastAnnouncedPhase = "ended";
                     playSoundKey('end', true, '大会終了です', 'normal');
-                    showToast('⏹ 終了時刻になりました（カウント停止・非表示）！');
+                    showToast('⏹ 終了時刻になりました（次の開始まで操作不可・非表示）！');
                 }
             }
 
@@ -1137,7 +1210,7 @@
             const startDate = parseTimeToTodayDate(scheduleStartTime, now);
             const endDate = parseTimeToTodayDate(scheduleEndTime, now);
 
-            if (tournamentPhase === "ended" || (endDate && now >= endDate && tournamentPhase !== "running")) {
+            if (isTournamentEnded(now)) {
                 badgeEl.innerText = "終了";
                 badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700/60 shrink-0";
                 cdEl.innerText = "00:00";
