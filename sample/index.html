@@ -490,19 +490,18 @@
             fwAnimId = requestAnimationFrame(render);
         }
 
-        // 音声ファイルを使用する項目の定義（100匹目まで）
+        // 音声ファイルを使用する項目の定義（500匹目まで対応）
         const SOUND_FILES = {
             normal: './sounds/たなごちゃん.m4a',
             start: './sounds/start.m4a',
             katame: './sounds/katame.m4a',
             ryome: './sounds/ryome.m4a',
             tsunuke: './sounds/tsunuke.m4a',
-            '1soku': './sounds/1soku.m4a'
-            '2soku': './sounds/2soku.m4a'
-            '3soku': './sounds/3soku.m4a'
-            '4soku': './sounds/4soku.m4a'
+            '1soku': './sounds/1soku.m4a',
+            '2soku': './sounds/2soku.m4a',
+            '3soku': './sounds/3soku.m4a',
+            '4soku': './sounds/4soku.m4a',
             '5soku': './sounds/5soku.m4a'
-
         };
 
         // 音声キーごとにプールを作成
@@ -754,48 +753,23 @@
                 return;
             }
 
-            if (totalCount === 150) {
-                speakText('一そくはんです', true);
-                return;
-            }
-
-            if (totalCount === 150) {
-                speakText('一そくはんです', true);
-                return;
-            }
-
             if (totalCount === 200) {
-                speakText('2soku', true, '二そくです', true);
-                return;
-            }
-            
-            if (totalCount === 250) {
-                speakText('二そくはんです', true);
+                playSoundKey('2soku', true, '二そくです', 'normal');
                 return;
             }
 
             if (totalCount === 300) {
-                speakText('3soku', true, '三そくです', true);
-                return;
-            }
-            
-            if (totalCount === 350) {
-                speakText('三そくはんです', true);
+                playSoundKey('3soku', true, '三そくです', 'normal');
                 return;
             }
 
             if (totalCount === 400) {
-                speakText('4soku', true, '四そくです', true);
-                return;
-            }
-
-            if (totalCount === 450) {
-                speakText('四そくはんです', true);
+                playSoundKey('4soku', true, '四そくです', 'normal');
                 return;
             }
 
             if (totalCount === 500) {
-                speakText('5soku', true, '五そくです', true);
+                playSoundKey('5soku', true, '五そくです', 'normal');
                 return;
             }
 
