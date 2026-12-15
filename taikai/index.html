@@ -258,9 +258,15 @@
     <!-- ランキング速報モーダル -->
     <div id="rankingModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/50">
-                <h2 class="font-bold text-slate-100 text-sm">🏆 リアルタイム釣果ランキング</h2>
-                <button onclick="closeRankingModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/50 gap-2">
+                <div class="min-w-0">
+                    <h2 class="font-bold text-slate-100 text-sm truncate">🏆 リアルタイム釣果ランキング</h2>
+                    <p id="rankingVoiceStatus" class="text-[10px] text-emerald-400">上位3位を1分ごとに音声案内</p>
+                </div>
+                <div class="flex items-center space-x-1 shrink-0">
+                    <button onclick="speakRankingNow(true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold">🔊 今すぐ</button>
+                    <button onclick="closeRankingModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+                </div>
             </div>
             <div id="rankingList" class="p-4 overflow-y-auto space-y-2.5 flex-grow"></div>
             <div class="p-4 border-t border-slate-800 bg-slate-950/50 flex justify-between items-center">
@@ -282,6 +288,11 @@
         const LOCAL_SCHEDULE_KEY = 'tanago_local_schedule_v1';
         const LOCAL_RESET_SESSION_KEY = 'tanago_reset_session_v1';
         const LOCAL_ENDED_LOCK_KEY = 'tanago_ended_lock_v1';
+
+        let rankingVoiceInterval = null;
+        let isSpeakingRanking = false;
+        const RANKING_VOICE_INTERVAL_MS = 60000; // 1分単位
+        const RANKING_VOICE_TOP_N = 3; // 上位3位まで
 
         function applyFontScaleGuard() {
             const probe = document.createElement('div');
@@ -844,6 +855,7 @@
                 btn.className = "px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap";
                 showToast("音声読み上げ：ON");
             } else {
+                stopRankingVoiceTimer();
                 if ('speechSynthesis' in window) {
                     window.speechSynthesis.cancel();
                 }
@@ -956,7 +968,6 @@
                 if (norm.updatedAt > 0 && scheduleUpdatedAt > 0 && norm.updatedAt < scheduleUpdatedAt) {
                     return false;
                 }
-                // 一度終了ロックされたら、終了時刻より新しいタイムスタンプで「running」または新しいスケジュールが明示的に設定されるまで解除しない
                 if (endedLockState.locked && norm.phase !== "ended") {
                     const isNewerThanEnd = norm.updatedAt > 0 && norm.updatedAt > endedLockState.lockedAt;
                     const isNewSession = norm.sessionKey && norm.sessionKey !== endedLockState.sessionKey;
@@ -1248,6 +1259,7 @@
 
         function speakTanagoForTotal(totalCount) {
             if (!voiceEnabled) return;
+            if (isSpeakingRanking) return;
 
             if (totalCount === 1) {
                 playSoundKey('katame', true, 'かためです', 'normal');
@@ -1296,6 +1308,80 @@
             }
 
             playSoundKey('normal', false, 'たなごちゃんです', 'normal');
+        }
+
+        function getSortedRankingList() {
+            return [...(tournamentData.participants || [])]
+                .filter(p => p && p.name !== "管理者" && p.name !== "本部")
+                .sort((a, b) => getTotalCount(b) - getTotalCount(a));
+        }
+
+        function buildRankingSpeechText(sortedList) {
+            if (!Array.isArray(sortedList) || sortedList.length === 0) {
+                return "現在、集計中のランキングデータはありません。";
+            }
+
+            const topList = sortedList.slice(0, RANKING_VOICE_TOP_N);
+            const parts = [`現在のランキング上位${topList.length}位をお知らせします。`];
+            topList.forEach((p, idx) => {
+                const rank = idx + 1;
+                const total = getTotalCount(p);
+                parts.push(`${rank}位、${p.name}さん、${total}匹。`);
+            });
+            return parts.join(" ");
+        }
+
+        function speakRankingNow(forceEvenIfOff = false) {
+            if (!forceEvenIfOff && !voiceEnabled) return;
+            if (!('speechSynthesis' in window)) return;
+
+            const modal = document.getElementById('rankingModal');
+            if (!modal || modal.classList.contains('hidden')) return;
+
+            const sorted = getSortedRankingList();
+            const speechText = buildRankingSpeechText(sorted);
+
+            try {
+                isSpeakingRanking = true;
+                window.speechSynthesis.cancel();
+
+                const utterance = new SpeechSynthesisUtterance(speechText);
+                utterance.lang = 'ja-JP';
+                utterance.rate = 1.05;
+                utterance.pitch = 1.15;
+                utterance.volume = HIGHLIGHT_VOLUME;
+
+                utterance.onend = () => {
+                    isSpeakingRanking = false;
+                };
+                utterance.onerror = () => {
+                    isSpeakingRanking = false;
+                };
+
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                isSpeakingRanking = false;
+            }
+        }
+
+        function startRankingVoiceTimer() {
+            stopRankingVoiceTimer();
+            rankingVoiceInterval = setInterval(() => {
+                const modal = document.getElementById('rankingModal');
+                if (!modal || modal.classList.contains('hidden')) {
+                    stopRankingVoiceTimer();
+                    return;
+                }
+                speakRankingNow(false);
+            }, RANKING_VOICE_INTERVAL_MS);
+        }
+
+        function stopRankingVoiceTimer() {
+            if (rankingVoiceInterval !== null) {
+                clearInterval(rankingVoiceInterval);
+                rankingVoiceInterval = null;
+            }
+            isSpeakingRanking = false;
         }
 
         window.addEventListener('resize', applyFontScaleGuard);
@@ -1610,9 +1696,7 @@
 
         function renderRankingRows() {
             const container = document.getElementById('rankingList');
-            const sorted = [...tournamentData.participants]
-                .filter(p => p.name !== "管理者" && p.name !== "本部")
-                .sort((a, b) => getTotalCount(b) - getTotalCount(a));
+            const sorted = getSortedRankingList();
 
             if (sorted.length === 0) {
                 container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">データがありません</div>`;
@@ -1661,13 +1745,22 @@
             renderRankingRows();
             document.getElementById('rankingModal').classList.remove('hidden');
 
+            speakRankingNow(false);
+            startRankingVoiceTimer();
+
             await pendingCloudSavePromise.catch(() => {});
             await new Promise(resolve => setTimeout(resolve, 450));
             await syncWithCloud({ silent: true });
             renderRankingRows();
         }
 
-        function closeRankingModal() { document.getElementById('rankingModal').classList.add('hidden'); }
+        function closeRankingModal() {
+            stopRankingVoiceTimer();
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            document.getElementById('rankingModal').classList.add('hidden');
+        }
 
         async function clearCloudSpreadsheet() {
             if (!isAdmin()) {
