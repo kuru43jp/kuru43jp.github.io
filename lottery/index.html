@@ -2,257 +2,596 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>順番決めルーレット（サウンド付き）</title>
-    <!-- Tailwind CSS CDN -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
+    <title>特別賞ルーレット（侍賞・ペンキ屋賞）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        @keyframes pulse-fast {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #020617;
+            overflow-x: hidden;
         }
-        .roulette-anim {
-            animation: pulse-fast 0.15s infinite ease-in-out;
+        .btn-active:active { transform: scale(0.96); }
+        #wheelCanvas {
+            max-width: 100%;
+            height: auto;
+            filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.55));
         }
     </style>
 </head>
-<body class="bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 min-h-screen py-8 px-4 text-gray-100">
-    <div class="max-w-xl mx-auto bg-white/10 backdrop-blur-lg rounded-2xl shadow-2xl p-6 md:p-8 border border-white/20">
-        <h1 class="text-2xl font-bold text-center mb-6 text-amber-400 flex items-center justify-center gap-2">
-            🎰 順番決めルーレット & サウンド
-        </h1>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
 
-        <!-- 入力エリア -->
-        <div class="mb-6">
-            <div class="flex justify-between items-center mb-2">
-                <label for="namesInput" class="block font-semibold text-gray-300 text-sm">参加者名（1行に1人、またはカンマ区切り）</label>
-                <div class="space-x-1.5">
-                    <button onclick="loadPreset('team')" class="text-xs bg-indigo-800/60 hover:bg-indigo-700 text-indigo-200 px-2.5 py-1 rounded transition">チーム例</button>
-                    <button onclick="loadPreset('num')" class="text-xs bg-purple-800/60 hover:bg-purple-700 text-purple-200 px-2.5 py-1 rounded transition">1〜10</button>
-                    <button onclick="clearInput()" class="text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 px-2 py-1 rounded transition">クリア</button>
+    <header class="bg-slate-900/90 border-b border-slate-800 px-3 py-2.5 sticky top-0 z-20 flex items-center justify-between gap-2 backdrop-blur-sm">
+        <div class="flex items-center space-x-2 min-w-0">
+            <div class="bg-amber-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0">特別賞</div>
+            <div class="min-w-0">
+                <h1 class="font-bold text-sm leading-tight tracking-wide truncate">侍賞・ペンキ屋賞 ルーレット</h1>
+                <p id="syncStatusText" class="text-[10px] text-slate-400 truncate">1位除外 → 侍賞 → ペンキ屋賞（侍賞当選者除外）</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-1 shrink-0">
+            <button onclick="toggleVoice()" id="voiceToggleBtn"
+                    class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">
+                🔊音声:ON
+            </button>
+            <button onclick="syncParticipantsFromSheet(false)"
+                    class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">
+                🔄 読込
+            </button>
+            <button onclick="resetLottery()"
+                    class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-bold shadow whitespace-nowrap">
+                🔄 リセット
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-md w-full mx-auto px-3.5 py-3 flex flex-col gap-3">
+
+        <!-- 現在の抽選ステージ＆結果 -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <span id="stageBadge" class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700/60">
+                    STEP 1：侍賞 抽選
+                </span>
+                <span id="candidateCountLabel" class="text-[11px] font-mono text-slate-400">対象: 0名</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                    <span class="text-[10px] text-amber-400 font-bold block">🗡️ 侍賞</span>
+                    <span id="samuraiWinnerText" class="text-sm font-black text-slate-100 block truncate mt-0.5">未抽選</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                    <span class="text-[10px] text-sky-400 font-bold block">🖌️ ペンキ屋賞</span>
+                    <span id="painterWinnerText" class="text-sm font-black text-slate-100 block truncate mt-0.5">未抽選</span>
                 </div>
             </div>
-            <textarea id="namesInput" rows="4" class="w-full p-3 border border-indigo-500/30 rounded-xl focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none transition bg-black/40 font-mono text-sm text-white placeholder-gray-500" placeholder="Aさん&#10;Bさん&#10;Cさん&#10;Dさん"></textarea>
-        </div>
+        </section>
 
-        <!-- ルーレット演出中の表示エリア -->
-        <div id="rouletteDisplay" class="mb-6 hidden bg-black/60 border border-amber-500/50 rounded-2xl p-6 text-center shadow-inner relative overflow-hidden roulette-anim">
-            <div class="text-xs text-amber-400 mb-1 uppercase tracking-widest font-bold">Roulette Spinning...</div>
-            <div id="rouletteSlot" class="text-4xl md:text-5xl font-black tracking-wide py-3 text-amber-300 font-mono drop-shadow-[0_0_10px_rgba(251,191,36,0.5)]">
-                シャッフル中...
+        <!-- ルーレット盤面 -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col items-center gap-3">
+            <div class="relative flex flex-col items-center justify-center w-full max-w-[290px]">
+                <div class="text-rose-400 text-2xl font-black leading-none -mb-1.5 z-10 drop-shadow">▼</div>
+                <canvas id="wheelCanvas" width="280" height="280"></canvas>
             </div>
-            <div class="text-xs text-indigo-300 mt-1">ドキドキの抽選中！</div>
-        </div>
 
-        <!-- 抽選スタートボタン -->
-        <button id="drawBtn" onclick="startRoulette()" class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-gray-950 font-black py-4 px-6 rounded-xl shadow-lg hover:shadow-amber-500/40 transition transform active:scale-95 text-xl cursor-pointer tracking-wider">
-            🎲 ルーレットスタート！
-        </button>
+            <button id="spinBtn" onclick="spinCurrentStage()"
+                    class="btn-active w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">
+                🎯 侍賞ルーレットを回す
+            </button>
+        </section>
 
-        <!-- 結果表示エリア -->
-        <div id="resultContainer" class="mt-8 hidden">
-            <h2 class="text-lg font-bold text-gray-200 mb-4 flex items-center justify-between border-b border-white/10 pb-2">
-                <span class="flex items-center gap-1.5 text-amber-400">🏆 決定した順番</span>
-                <button onclick="copyResults()" class="text-xs bg-white/10 hover:bg-white/20 text-gray-200 px-3 py-1.5 rounded-lg font-normal transition flex items-center gap-1 cursor-pointer">
-                    📋 結果をコピー
+        <!-- 除外情報と現在の抽選対象リスト -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2">
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="font-bold text-slate-200">📋 現在の抽選対象</span>
+                <span id="excludedInfoText" class="text-rose-300 font-bold truncate max-w-[65%]">除外: 1位</span>
+            </div>
+            <div id="candidateChips" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pt-0.5">
+                <span class="text-[11px] text-slate-500">参加者データを読み込み中...</span>
+            </div>
+        </section>
+
+        <!-- スプレッドシート参加者一覧・手動追加 -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2.5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold text-slate-200">📊 大会参加者（1位は自動除外）</h2>
+                <span id="allParticipantsCount" class="text-[11px] font-mono text-emerald-400">0人</span>
+            </div>
+            <form onsubmit="addManualParticipant(event)" class="flex gap-2">
+                <input type="text" id="manualNameInput" placeholder="手動追加（例: 〇〇さん）"
+                       class="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
+                <button type="submit"
+                        class="btn-active bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold px-3 py-2 rounded-xl text-xs shrink-0">
+                    追加
                 </button>
-            </h2>
-            <div id="resultList" class="space-y-2.5">
-                <!-- JavaScriptで結果が挿入されます -->
-            </div>
-        </div>
+            </form>
+            <div id="allParticipantsList" class="space-y-1 text-xs max-h-36 overflow-y-auto"></div>
+        </section>
+
+    </main>
+
+    <div id="toast" class="fixed bottom-12 left-1/2 transform -translate-x-1/2 bg-slate-900 text-emerald-400 border border-slate-800 px-4 py-2 rounded-full text-xs font-bold shadow-xl transition-opacity duration-300 opacity-0 pointer-events-none z-50">
+        <span id="toastMsg">通知</span>
     </div>
 
     <script>
-        // Web Audio APIによるサウンド制御
+        const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzyMvVk1TR5IN-Z8-2BbwR7ZR9L70ObgQGZLQKL-TYQ9vCvYS1nLV4ujUm6Ifg_hLSNWg/exec";
+        const COLORS = ['#d97706', '#0284c7', '#059669', '#7c3aed', '#db2777', '#0d9488', '#ea580c', '#4f46e5'];
+
+        // rankedMembers: 順位順に並んだ参加者配列 [{ name, total }]（先頭 index 0 が1位）
+        let rankedMembers = [];
+        let samuraiWinner = null;
+        let painterWinner = null;
+        // 'samurai' -> 'painter' -> 'done'
+        let lotteryStage = 'samurai';
+
+        let voiceEnabled = true;
+        let currentAngle = 0;
+        let isSpinning = false;
         let audioCtx = null;
 
-        function initAudio() {
-            if (!audioCtx) {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function getTotalCount(item) {
+            if (!item || typeof item !== 'object') return 0;
+            if (typeof item.total === 'number') return item.total;
+            if (typeof item.count === 'number') return item.count;
+            if (typeof item.score === 'number') return item.score;
+            if (item.counts && typeof item.counts === 'object') {
+                return (Number(item.counts.male) || 0) +
+                       (Number(item.counts.female) || 0) +
+                       (Number(item.counts.unknown) || 0);
             }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
+            return 0;
+        }
+
+        function normalizeAndSortParticipants(rawList) {
+            if (!Array.isArray(rawList)) return [];
+            return rawList
+                .map(item => {
+                    if (!item || typeof item !== 'object') return null;
+                    const name = String(item.name || item.playerName || item.participant || '').trim();
+                    if (!name || name === '管理者' || name === '本部') return null;
+                    return { name, total: getTotalCount(item) };
+                })
+                .filter(Boolean)
+                .sort((a, b) => b.total - a.total);
+        }
+
+        async function syncParticipantsFromSheet(silent = true) {
+            if (!silent) showToast('スプレッドシートから読込中...');
+            try {
+                const sep = GAS_API_URL.includes('?') ? '&' : '?';
+                const res = await fetch(`${GAS_API_URL}${sep}t=${Date.now()}`, { cache: 'no-store' });
+                const data = await res.json();
+                const list = Array.isArray(data)
+                    ? data
+                    : (data && Array.isArray(data.participants) ? data.participants : []);
+
+                rankedMembers = normalizeAndSortParticipants(list);
+                document.getElementById('syncStatusText').innerText =
+                    `読込完了（${rankedMembers.length}名・1位除外）`;
+                renderAll();
+                if (!silent) showToast('参加者データを更新しました');
+            } catch (err) {
+                console.error('参加者取得エラー:', err);
+                document.getElementById('syncStatusText').innerText =
+                    '読込失敗（手動追加または再読込をお試しください）';
+                renderAll();
+                if (!silent) showToast('スプレッドシート読込に失敗しました');
             }
         }
 
-        // ルーレット中のピピッという電子音
-        function playTickSound() {
+        function getFirstPlaceName() {
+            return rankedMembers.length > 0 ? rankedMembers[0].name : null;
+        }
+
+        function getCurrentCandidates() {
+            // 1位（先頭）は常に除外
+            const withoutFirst = rankedMembers.slice(1).map(m => m.name);
+            if (lotteryStage === 'samurai') {
+                return withoutFirst;
+            }
+            if (lotteryStage === 'painter') {
+                // 侍賞当選者を除外
+                return withoutFirst.filter(name => name !== samuraiWinner);
+            }
+            return [];
+        }
+
+        function unlockAndResumeAudio() {
             try {
-                initAudio();
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    if (!audioCtx) audioCtx = new AudioContext();
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                }
+            } catch (e) {}
+            if ('speechSynthesis' in window) {
+                try {
+                    window.speechSynthesis.resume();
+                } catch (e) {}
+            }
+        }
+
+        function playTickSound() {
+            if (!voiceEnabled) return;
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                if (!audioCtx) audioCtx = new AudioContext();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
                 const osc = audioCtx.createOscillator();
                 const gain = audioCtx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
-                gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.035);
                 osc.connect(gain);
                 gain.connect(audioCtx.destination);
                 osc.start();
-                osc.stop(audioCtx.currentTime + 0.05);
-            } catch (e) {
-                // 音声再生エラー抑制
-            }
+                osc.stop(audioCtx.currentTime + 0.04);
+            } catch (e) {}
         }
 
-        // 決定時のファンファーレ風サウンド
-        function playFanfareSound() {
+        function playWinFanfare() {
+            if (!voiceEnabled) return;
             try {
-                initAudio();
-                const notes = [523.25, 659.25, 783.99, 1046.50]; // ド, ミ, ソ, 高いド
-                notes.forEach((freq, index) => {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                if (!audioCtx) audioCtx = new AudioContext();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const start = audioCtx.currentTime + idx * 0.09;
                     const osc = audioCtx.createOscillator();
                     const gain = audioCtx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + index * 0.12);
-                    gain.gain.setValueAtTime(0.1, audioCtx.currentTime + index * 0.12);
-                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + index * 0.12 + 0.3);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.12, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
                     osc.connect(gain);
                     gain.connect(audioCtx.destination);
-                    osc.start(audioCtx.currentTime + index * 0.12);
-                    osc.stop(audioCtx.currentTime + index * 0.12 + 0.3);
+                    osc.start(start);
+                    osc.stop(start + 0.26);
                 });
-            } catch (e) {
-                // 音声再生エラー抑制
+            } catch (e) {}
+        }
+
+        function speakText(text) {
+            if (!voiceEnabled || !('speechSynthesis' in window)) return;
+            try {
+                if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                    window.speechSynthesis.cancel();
+                }
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'ja-JP';
+                u.rate = 1.05;
+                u.pitch = 1.1;
+                u.volume = 1.0;
+
+                const voices = window.speechSynthesis.getVoices() || [];
+                const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+                if (jaVoice) u.voice = jaVoice;
+
+                window.speechSynthesis.resume();
+                window.speechSynthesis.speak(u);
+            } catch (e) {}
+        }
+
+        function toggleVoice() {
+            voiceEnabled = !voiceEnabled;
+            unlockAndResumeAudio();
+            updateVoiceButton();
+            showToast(voiceEnabled ? '音声：ON' : '音声：OFF');
+        }
+
+        function updateVoiceButton() {
+            const btn = document.getElementById('voiceToggleBtn');
+            if (!btn) return;
+            if (voiceEnabled) {
+                btn.innerText = '🔊音声:ON';
+                btn.className = 'px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap';
+            } else {
+                btn.innerText = '🔇音声:OFF';
+                btn.className = 'px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold shadow whitespace-nowrap';
             }
         }
 
-        // プリセットデータの読み込み
-        function loadPreset(type) {
-            const input = document.getElementById('namesInput');
-            if (type === 'team') {
-                input.value = "Aチーム\nBチーム\nCチーム\nDチーム\nEチーム";
-            } else if (type === 'num') {
-                input.value = Array.from({length: 10}, (_, i) => `${i + 1}番`).join('\n');
-            }
-        }
+        function drawWheel() {
+            const canvas = document.getElementById('wheelCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const radius = Math.min(cx, cy) - 8;
 
-        // 入力クリア
-        function clearInput() {
-            document.getElementById('namesInput').value = '';
-            document.getElementById('resultContainer').classList.add('hidden');
-            document.getElementById('rouletteDisplay').classList.add('hidden');
-        }
+            ctx.clearRect(0, 0, w, h);
+            const candidates = getCurrentCandidates();
 
-        // 抽選メイン処理
-        function startRoulette() {
-            const inputVal = document.getElementById('namesInput').value.trim();
-            
-            let names = inputVal
-                .split(/[\n,]/)
-                .map(name => name.trim())
-                .filter(name => name.length > 0);
+            if (candidates.length === 0) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e293b';
+                ctx.fill();
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#334155';
+                ctx.stroke();
 
-            if (names.length === 0) {
-                alert('参加者名を入力してください！');
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = 'bold 13px "Noto Sans JP", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(lotteryStage === 'done' ? '抽選完了' : '抽選対象なし', cx, cy);
                 return;
             }
 
-            const drawBtn = document.getElementById('drawBtn');
-            const rouletteDisplay = document.getElementById('rouletteDisplay');
-            const rouletteSlot = document.getElementById('rouletteSlot');
-            const resultContainer = document.getElementById('resultContainer');
+            const sliceAngle = (Math.PI * 2) / candidates.length;
+            candidates.forEach((label, idx) => {
+                const startAngle = currentAngle + idx * sliceAngle;
+                const endAngle = startAngle + sliceAngle;
 
-            drawBtn.disabled = true;
-            drawBtn.classList.add('opacity-50', 'cursor-not-allowed');
-            resultContainer.classList.add('hidden');
-            rouletteDisplay.classList.remove('hidden');
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = COLORS[idx % COLORS.length];
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#020617';
+                ctx.stroke();
 
-            // 最終的な順番をランダムにシャッフル
-            let shuffledNames = [...names];
-            for (let i = shuffledNames.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [shuffledNames[i], shuffledNames[j]] = [shuffledNames[j], shuffledNames[i]];
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(startAngle + sliceAngle / 2);
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+                const shortText = label.length > 8 ? label.slice(0, 8) + '…' : label;
+                ctx.fillText(shortText, radius - 14, 0);
+                ctx.restore();
+            });
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+            ctx.fillStyle = '#0f172a';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#f8fafc';
+            ctx.stroke();
+        }
+
+        function spinCurrentStage() {
+            if (isSpinning) return;
+            unlockAndResumeAudio();
+
+            const candidates = getCurrentCandidates();
+            if (candidates.length === 0) {
+                showToast('抽選対象者がいません');
+                return;
             }
 
-            // スロット風アニメーション（徐々にスピードが落ちる演出）
-            let counter = 0;
-            const totalSteps = 22; 
-            let currentInterval = 60;
+            const stageAtStart = lotteryStage;
+            isSpinning = true;
+            document.getElementById('spinBtn').disabled = true;
 
-            function runStep() {
-                const randomName = names[Math.floor(Math.random() * names.length)];
-                rouletteSlot.textContent = randomName;
-                playTickSound(); // 音を鳴らす
-                counter++;
+            if (voiceEnabled) {
+                speakText(stageAtStart === 'samurai' ? '侍賞の抽選を始めます。' : 'ペンキ屋賞の抽選を始めます。');
+            }
 
-                if (counter < totalSteps) {
-                    // 後半になるにつれてスピードを少し遅くする（演出感アップ）
-                    if (counter > 15) currentInterval += 40;
-                    setTimeout(runStep, currentInterval);
+            const chosenIndex = Math.floor(Math.random() * candidates.length);
+            const chosenName = candidates[chosenIndex];
+
+            const sliceAngle = (Math.PI * 2) / candidates.length;
+            const pointerAngle = -Math.PI / 2;
+            const targetSliceCenter = chosenIndex * sliceAngle + sliceAngle / 2;
+            const extraSpins = (5 + Math.floor(Math.random() * 4)) * Math.PI * 2;
+            const startAngle = currentAngle;
+            const desiredMod = ((pointerAngle - targetSliceCenter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+            const currentMod = ((startAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+            let delta = desiredMod - currentMod;
+            if (delta < 0) delta += Math.PI * 2;
+            const totalDelta = extraSpins + delta;
+
+            const duration = 2800;
+            const startTime = performance.now();
+            let lastTickSlice = Math.floor(startAngle / sliceAngle);
+
+            function animate(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(1, elapsed / duration);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                currentAngle = startAngle + totalDelta * easeOut;
+
+                const currentSlice = Math.floor(currentAngle / sliceAngle);
+                if (currentSlice !== lastTickSlice) {
+                    lastTickSlice = currentSlice;
+                    playTickSound();
+                }
+
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
                 } else {
-                    // 終了時の処理
-                    playFanfareSound(); // ファンファーレを鳴らす
-                    showResults(shuffledNames);
-
-                    drawBtn.disabled = false;
-                    drawBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                    rouletteDisplay.classList.add('hidden');
+                    isSpinning = false;
+                    finalizeStageWinner(stageAtStart, chosenName);
                 }
             }
 
-            runStep();
+            requestAnimationFrame(animate);
         }
 
-        // 結果を描画する関数
-        function showResults(names) {
-            const resultContainer = document.getElementById('resultContainer');
-            const resultList = document.getElementById('resultList');
-            resultList.innerHTML = '';
+        function finalizeStageWinner(stage, winnerName) {
+            playWinFanfare();
+            if ('vibrate' in navigator) navigator.vibrate([40, 50, 80]);
 
-            names.forEach((name, index) => {
-                const rank = index + 1;
-                const div = document.createElement('div');
-                
-                let rankBadgeClass = "bg-gray-800 text-gray-300 border border-gray-700";
-                let cardBgClass = "bg-white/5 border-white/10 text-gray-200";
-                
-                if (rank === 1) {
-                    rankBadgeClass = "bg-amber-400 text-gray-950 font-black shadow-md shadow-amber-400/30";
-                    cardBgClass = "bg-amber-500/10 border-amber-500/40 text-amber-200 font-bold";
-                } else if (rank === 2) {
-                    rankBadgeClass = "bg-slate-300 text-slate-900 font-bold";
-                    cardBgClass = "bg-slate-500/10 border-slate-400/30 text-slate-200";
-                } else if (rank === 3) {
-                    rankBadgeClass = "bg-amber-700 text-amber-100 font-bold";
-                    cardBgClass = "bg-orange-900/20 border-orange-700/30 text-orange-200";
-                }
+            if (stage === 'samurai') {
+                samuraiWinner = winnerName;
+                lotteryStage = 'painter';
+                renderAll();
+                showToast(`🗡️ 侍賞：${winnerName} さん！次はペンキ屋賞`);
+                speakText(`まずは侍賞の当選者は、${winnerName}さんです。おめでとうございます〜。次にペンキ屋賞を抽選します。`);
+            } else if (stage === 'painter') {
+                painterWinner = winnerName;
+                lotteryStage = 'done';
+                renderAll();
+                showToast(`🖌️ ペンキ屋賞：${winnerName} さん！`);
+                speakText(`ペンキ屋賞の当選者は、${winnerName}さんです。おめでとうございます。`);
+            }
+        }
 
-                div.className = `flex items-center justify-between p-3.5 rounded-xl border ${cardBgClass} shadow-sm transition transform hover:scale-[1.01]`;
-                div.innerHTML = `
-                    <div class="flex items-center gap-3">
-                        <span class="w-8 h-8 flex items-center justify-center rounded-full text-sm ${rankBadgeClass}">${rank}</span>
-                        <span class="text-base">${escapeHTML(name)}</span>
+        function resetLottery() {
+            if (isSpinning) return;
+            samuraiWinner = null;
+            painterWinner = null;
+            lotteryStage = 'samurai';
+            renderAll();
+            showToast('抽選をリセットしました（侍賞から開始）');
+        }
+
+        function addManualParticipant(event) {
+            event.preventDefault();
+            if (isSpinning) return;
+            const input = document.getElementById('manualNameInput');
+            const name = input.value.trim();
+            if (!name) return;
+            if (rankedMembers.some(m => m.name === name)) {
+                showToast('すでに登録されています');
+                return;
+            }
+            rankedMembers.push({ name, total: 0 });
+            input.value = '';
+            renderAll();
+            showToast(`${name} を追加しました`);
+        }
+
+        function renderAll() {
+            const badge = document.getElementById('stageBadge');
+            const spinBtn = document.getElementById('spinBtn');
+            const samuraiEl = document.getElementById('samuraiWinnerText');
+            const painterEl = document.getElementById('painterWinnerText');
+            const candidates = getCurrentCandidates();
+            const firstName = getFirstPlaceName();
+
+            samuraiEl.innerText = samuraiWinner ? samuraiWinner : '未抽選';
+            painterEl.innerText = painterWinner ? painterWinner : '未抽選';
+            document.getElementById('candidateCountLabel').innerText = `対象: ${candidates.length}名`;
+
+            const exclParts = [];
+            if (firstName) exclParts.push(`1位(${firstName})`);
+            else exclParts.push('1位');
+            if (lotteryStage !== 'samurai' && samuraiWinner) {
+                exclParts.push(`侍賞(${samuraiWinner})`);
+            }
+            document.getElementById('excludedInfoText').innerText = `除外: ${exclParts.join(' / ')}`;
+
+            if (lotteryStage === 'samurai') {
+                badge.innerText = 'STEP 1：侍賞 抽選';
+                badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700/60';
+                spinBtn.innerText = '🎯 侍賞ルーレットを回す';
+                spinBtn.className = 'btn-active w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg';
+                spinBtn.disabled = candidates.length === 0;
+            } else if (lotteryStage === 'painter') {
+                badge.innerText = 'STEP 2：ペンキ屋賞 抽選';
+                badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-300 border border-sky-700/60';
+                spinBtn.innerText = '🎨 ペンキ屋賞ルーレットを回す';
+                spinBtn.className = 'btn-active w-full bg-gradient-to-r from-sky-400 to-indigo-500 hover:from-sky-300 hover:to-indigo-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg';
+                spinBtn.disabled = candidates.length === 0;
+            } else {
+                badge.innerText = '抽選完了';
+                badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/60';
+                spinBtn.innerText = '✅ 両賞の抽選が完了しました';
+                spinBtn.className = 'btn-active w-full bg-slate-800 text-emerald-300 border border-emerald-700/50 font-black py-3 rounded-xl text-sm shadow';
+                spinBtn.disabled = true;
+            }
+
+            renderCandidateChips(candidates);
+            renderAllParticipants();
+            drawWheel();
+        }
+
+        function renderCandidateChips(candidates) {
+            const container = document.getElementById('candidateChips');
+            if (!container) return;
+            if (candidates.length === 0) {
+                container.innerHTML = `<span class="text-[11px] text-slate-500">${lotteryStage === 'done' ? '抽選終了' : '対象メンバーがいません'}</span>`;
+                return;
+            }
+            container.innerHTML = candidates.map(name =>
+                `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-950 border border-slate-700 text-slate-200">${escapeHtml(name)}</span>`
+            ).join('');
+        }
+
+        function renderAllParticipants() {
+            const listEl = document.getElementById('allParticipantsList');
+            const countEl = document.getElementById('allParticipantsCount');
+            if (countEl) countEl.innerText = `${rankedMembers.length}人`;
+            if (!listEl) return;
+
+            if (rankedMembers.length === 0) {
+                listEl.innerHTML = `<div class="text-slate-500 text-center py-2">参加者がありません</div>`;
+                return;
+            }
+
+            listEl.innerHTML = rankedMembers.map((m, idx) => {
+                const isFirst = idx === 0;
+                const isSamurai = m.name === samuraiWinner;
+                const isPainter = m.name === painterWinner;
+                let tag = '';
+                if (isFirst) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold">1位除外</span>';
+                else if (isSamurai) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold">🗡️侍賞</span>';
+                else if (isPainter) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 font-bold">🖌️ペンキ屋賞</span>';
+
+                return `
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 ${isFirst ? 'opacity-60' : ''}">
+                        <div class="flex items-center space-x-2 min-w-0">
+                            <span class="font-mono text-slate-400 shrink-0">${idx + 1}位</span>
+                            <span class="font-bold text-slate-100 truncate">${escapeHtml(m.name)}</span>
+                        </div>
+                        <div class="flex items-center space-x-2 shrink-0">
+                            ${tag}
+                            <span class="font-mono text-emerald-400 font-bold">${m.total}匹</span>
+                        </div>
                     </div>
-                    <span class="text-xs text-gray-400 font-mono">#${rank}</span>
                 `;
-                resultList.appendChild(div);
-            });
-
-            resultContainer.classList.remove('hidden');
-            resultContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }).join('');
         }
 
-        function escapeHTML(str) {
-            return str.replace(/[&<>'"]/g, 
-                tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
-            );
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
 
-        function copyResults() {
-            const rows = document.querySelectorAll('#resultList > div');
-            let text = "【 順番決め抽選結果 】\n";
-            rows.forEach((row, idx) => {
-                const name = row.querySelector('.text-base').textContent;
-                text += `${idx + 1}位: ${name}\n`;
-            });
-
-            navigator.clipboard.writeText(text).then(() => {
-                alert('結果をクリップボードにコピーしました！');
-            }).catch(err => {
-                console.error('コピーに失敗しました', err);
-            });
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            t.classList.remove('opacity-0');
+            t.classList.add('opacity-100');
+            setTimeout(() => {
+                t.classList.remove('opacity-100');
+                t.classList.add('opacity-0');
+            }, 1800);
         }
+
+        window.onload = () => {
+            updateVoiceButton();
+            renderAll();
+            syncParticipantsFromSheet(true);
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
+        };
     </script>
 </body>
 </html>
