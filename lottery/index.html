@@ -128,6 +128,7 @@
         let rankedMembers = [];
         let samuraiWinner = null;
         let painterWinner = null;
+        // 'samurai' -> 'painter_ready'（侍賞発表中・ボタン押下待ち） -> 'painter'（ペンキ屋賞抽選中） -> 'done'
         let lotteryStage = 'samurai';
 
         let voiceEnabled = true;
@@ -140,7 +141,6 @@
             return ((rad % twoPi) + twoPi) % twoPi;
         }
 
-        // キャンバス上の真上（-Math.PI/2 = 1.5*PI）にあるスライス番号を直接取得
         function getSliceIndexAtPointer(angle, sliceCount) {
             if (sliceCount <= 0) return -1;
             const twoPi = Math.PI * 2;
@@ -218,13 +218,14 @@
             return rankedMembers.length > 0 ? rankedMembers[0].name : null;
         }
 
+        // 侍賞当選者の除外は「ペンキ屋賞の抽選ボタンが押された後（lotteryStage === 'painter'）」に実施
         function getCurrentCandidates() {
             const eligible = rankedMembers
                 .slice(1)
                 .map(m => m.name)
                 .filter(name => !isAwardExcludedName(name));
 
-            if (lotteryStage === 'samurai') {
+            if (lotteryStage === 'samurai' || lotteryStage === 'painter_ready') {
                 return eligible;
             }
             if (lotteryStage === 'painter') {
@@ -428,9 +429,7 @@
             const chosenIndex = Math.floor(Math.random() * candidates.length);
             const sliceAngle = twoPi / candidates.length;
 
-            // スライス chosenIndex の中央角度（ローカル座標）
             const sliceCenterLocal = chosenIndex * sliceAngle + sliceAngle / 2;
-            // 真上（1.5 * PI）にスライス中央を合わせる回転角
             const targetMod = normalizeAngle((Math.PI * 1.5) - sliceCenterLocal);
             const currentMod = normalizeAngle(currentAngle);
 
@@ -466,7 +465,6 @@
                     drawWheel();
                     isSpinning = false;
 
-                    // 矢印（▼）が実際に指しているスライスから当選者を確定
                     const pointedIdx = getSliceIndexAtPointer(currentAngle, candidates.length);
                     const finalWinner = candidates[pointedIdx >= 0 ? pointedIdx : chosenIndex];
                     finalizeStageWinner(stageAtStart, finalWinner);
@@ -476,10 +474,18 @@
             requestAnimationFrame(animate);
         }
 
-        // 1. 抽選ボタン → 2. 開始アナウンス → 3. ルーレット回転 → 4. 当選者発表
+        // 抽選ボタン押下 → ペンキ屋賞の場合はここで侍賞当選者を除外 → アナウンス → ルーレット回転
         function spinCurrentStage() {
             if (isSpinning) return;
             unlockAndResumeAudio();
+
+            let stageToRun = lotteryStage;
+            if (stageToRun === 'painter_ready') {
+                // ペンキ屋賞の抽選ボタンが押されたタイミングで侍賞当選者を除外
+                lotteryStage = 'painter';
+                stageToRun = 'painter';
+                renderAll();
+            }
 
             const candidates = getCurrentCandidates();
             if (candidates.length === 0) {
@@ -487,17 +493,16 @@
                 return;
             }
 
-            const stageAtStart = lotteryStage;
             isSpinning = true;
             document.getElementById('spinBtn').disabled = true;
 
-            const startMsg = stageAtStart === 'samurai'
+            const startMsg = stageToRun === 'samurai'
                 ? '侍賞を抽選します。'
                 : 'ペンキ屋賞を抽選します。';
             showToast(startMsg);
 
             speakText(startMsg, () => {
-                startWheelSpinAnimation(stageAtStart, candidates);
+                startWheelSpinAnimation(stageToRun, candidates);
             });
         }
 
@@ -507,7 +512,8 @@
 
             if (stage === 'samurai') {
                 samuraiWinner = winnerName;
-                lotteryStage = 'painter';
+                // 侍賞の発表中はまだルーレットから削除せず、ペンキ屋賞の抽選ボタン押下待ちにする
+                lotteryStage = 'painter_ready';
                 renderAll();
                 showToast(`🗡️ 侍賞：${winnerName} さん！次はペンキ屋賞`);
                 speakText(`まずは侍賞の当選者は、${winnerName}さんです。おめでとうございます〜。次にペンキ屋賞を抽選します。`);
@@ -565,7 +571,7 @@
             if (firstName) exclParts.push(`1位(${firstName})`);
             else exclParts.push('1位');
             exclParts.push('侍', 'ペンキ屋');
-            if (lotteryStage !== 'samurai' && samuraiWinner) {
+            if (lotteryStage === 'painter' && samuraiWinner) {
                 exclParts.push(`侍賞(${samuraiWinner})`);
             }
             document.getElementById('excludedInfoText').innerText = `除外: ${exclParts.join(' / ')}`;
@@ -576,7 +582,7 @@
                 spinBtn.innerText = '🎯 侍賞ルーレットを回す';
                 spinBtn.className = 'btn-active w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg';
                 spinBtn.disabled = isSpinning || candidates.length === 0;
-            } else if (lotteryStage === 'painter') {
+            } else if (lotteryStage === 'painter_ready' || lotteryStage === 'painter') {
                 badge.innerText = 'STEP 2：ペンキ屋賞 抽選';
                 badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-300 border border-sky-700/60';
                 spinBtn.innerText = '🎨 ペンキ屋賞ルーレットを回す';
