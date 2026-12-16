@@ -134,6 +134,7 @@
         let voiceEnabled = true;
         let currentAngle = 0;
         let isSpinning = false;
+        let isAnnouncing = false;
         let audioCtx = null;
 
         function normalizeAngle(rad) {
@@ -218,7 +219,6 @@
             return rankedMembers.length > 0 ? rankedMembers[0].name : null;
         }
 
-        // ペンキ屋賞発表後（done）でも参加者をクリアせず、ペンキ屋賞抽選時の候補を保持する
         function getCurrentCandidates() {
             const eligible = rankedMembers
                 .slice(1)
@@ -295,7 +295,7 @@
             } catch (e) {}
         }
 
-        function speakText(text, onDone) {
+        function speakTextOnce(text, onDone) {
             let finished = false;
             const done = () => {
                 if (finished) return;
@@ -309,9 +309,7 @@
             }
 
             try {
-                if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-                    window.speechSynthesis.cancel();
-                }
+                window.speechSynthesis.cancel();
                 const u = new SpeechSynthesisUtterance(text);
                 u.lang = 'ja-JP';
                 u.rate = 1.05;
@@ -475,7 +473,7 @@
         }
 
         function spinCurrentStage() {
-            if (isSpinning) return;
+            if (isSpinning || isAnnouncing) return;
             unlockAndResumeAudio();
 
             let stageToRun = lotteryStage;
@@ -491,6 +489,7 @@
                 return;
             }
 
+            isAnnouncing = true;
             isSpinning = true;
             document.getElementById('spinBtn').disabled = true;
 
@@ -499,7 +498,8 @@
                 : 'ペンキ屋賞を抽選します。';
             showToast(startMsg);
 
-            speakText(startMsg, () => {
+            speakTextOnce(startMsg, () => {
+                isAnnouncing = false;
                 startWheelSpinAnimation(stageToRun, candidates);
             });
         }
@@ -513,18 +513,18 @@
                 lotteryStage = 'painter_ready';
                 renderAll();
                 showToast(`🗡️ 侍賞：${winnerName} さん！次はペンキ屋賞`);
-                speakText(`まずは侍賞の当選者は、${winnerName}さんです。おめでとうございます〜。次にペンキ屋賞を抽選します。`);
+                speakTextOnce(`まずは侍賞の当選者は、${winnerName}さんです。おめでとうございます〜。`);
             } else if (stage === 'painter') {
                 painterWinner = winnerName;
                 lotteryStage = 'done';
                 renderAll();
                 showToast(`🖌️ ペンキ屋賞：${winnerName} さん！`);
-                speakText(`ペンキ屋賞の当選者は、${winnerName}さんです。おめでとうございます。`);
+                speakTextOnce(`ペンキ屋賞の当選者は、${winnerName}さんです。おめでとうございます。`);
             }
         }
 
         function resetLottery() {
-            if (isSpinning) return;
+            if (isSpinning || isAnnouncing) return;
             samuraiWinner = null;
             painterWinner = null;
             lotteryStage = 'samurai';
@@ -534,7 +534,7 @@
 
         function addManualParticipant(event) {
             event.preventDefault();
-            if (isSpinning) return;
+            if (isSpinning || isAnnouncing) return;
             const input = document.getElementById('manualNameInput');
             const name = input.value.trim();
             if (!name) return;
@@ -578,13 +578,13 @@
                 badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700/60';
                 spinBtn.innerText = '🎯 侍賞ルーレットを回す';
                 spinBtn.className = 'btn-active w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg';
-                spinBtn.disabled = isSpinning || candidates.length === 0;
+                spinBtn.disabled = isSpinning || isAnnouncing || candidates.length === 0;
             } else if (lotteryStage === 'painter_ready' || lotteryStage === 'painter') {
                 badge.innerText = 'STEP 2：ペンキ屋賞 抽選';
                 badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-300 border border-sky-700/60';
                 spinBtn.innerText = '🎨 ペンキ屋賞ルーレットを回す';
                 spinBtn.className = 'btn-active w-full bg-gradient-to-r from-sky-400 to-indigo-500 hover:from-sky-300 hover:to-indigo-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg';
-                spinBtn.disabled = isSpinning || candidates.length === 0;
+                spinBtn.disabled = isSpinning || isAnnouncing || candidates.length === 0;
             } else {
                 badge.innerText = '抽選完了';
                 badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/60';
