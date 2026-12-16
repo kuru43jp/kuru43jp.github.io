@@ -3,615 +3,524 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-    <title>特別賞ルーレット（侍賞・ペンキ屋賞）</title>
+    <title>タナゴ釣り大会 カウンター（大会用・開始時リセット）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+        :root {
+            --font-scale: 1;
+            --circle-size: clamp(136px, calc(14rem / var(--font-scale)), 224px);
+            --count-font-size: clamp(2.25rem, calc(3.75rem / var(--font-scale)), 3.75rem);
+        }
         body {
             font-family: 'Noto Sans JP', sans-serif;
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
             background-color: #020617;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
             overflow-x: hidden;
         }
-        .btn-active:active { transform: scale(0.96); }
-        #wheelCanvas {
-            max-width: 100%;
-            height: auto;
-            filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.55));
+        .bg-photo-active::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.68);
+            backdrop-filter: blur(1px);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .btn-active:active { transform: scale(0.95); }
+        .counter-stage {
+            width: var(--circle-size);
+            height: var(--circle-size);
+            max-width: 58vw;
+            max-height: 58vw;
+        }
+        .counter-circle {
+            border-radius: 9999px;
+            box-shadow: 0 12px 28px -6px rgba(16, 185, 129, 0.35), inset 0 2px 6px rgba(255, 255, 255, 0.25);
+            transition: transform 0.1s ease, filter 0.1s ease, opacity 0.2s ease, width 0.2s ease, height 0.2s ease;
+        }
+        .counter-num {
+            font-size: var(--count-font-size);
+            line-height: 1.05;
+        }
+        body.large-text-mode header {
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+        body.large-text-mode main {
+            gap: 0.5rem;
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+        body.large-text-mode section {
+            padding: 0.75rem;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.96); opacity: 0.7; }
+            50% { transform: scale(1.03); opacity: 0.3; }
+            100% { transform: scale(0.96); opacity: 0.7; }
+        }
+        .pulse-effect {
+            animation: pulse-ring 3s infinite ease-in-out;
         }
     </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
+<body id="appBody" class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white relative">
+
+    <!-- 画面ロック中のオーバーレイ -->
+    <div id="screenLockOverlay" class="fixed inset-0 bg-slate-950/90 z-50 flex flex-col items-center justify-center hidden backdrop-blur-sm p-6 text-center">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-2xl max-w-xs w-full space-y-4">
+            <div class="text-4xl">🔒</div>
+            <h2 class="font-bold text-base text-slate-100">画面ロック中</h2>
+            <p class="text-xs text-slate-400">画面タッチは無効化されています（リモコン/キー操作は有効）。</p>
+            <button onclick="toggleScreenLock()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm shadow">
+                タップして解除
+            </button>
+        </div>
+    </div>
+
+    <!-- アプリ内スリープ（画面暗転・省電）オーバーレイ -->
+    <div id="appSleepOverlay" onclick="wakeUpApp()" class="fixed inset-0 bg-black z-50 flex flex-col items-center justify-center hidden p-6 text-center cursor-pointer">
+        <div class="text-slate-600 space-y-2">
+            <div class="text-3xl animate-pulse">🌙</div>
+            <p class="text-xs">タップして復帰</p>
+        </div>
+    </div>
 
     <header class="bg-slate-900/90 border-b border-slate-800 px-3 py-2.5 sticky top-0 z-20 flex items-center justify-between gap-2 backdrop-blur-sm">
         <div class="flex items-center space-x-2 min-w-0">
-            <div class="bg-amber-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0">特別賞</div>
+            <div id="wakeLockBadge" class="bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0">常時</div>
             <div class="min-w-0">
-                <h1 class="font-bold text-sm leading-tight tracking-wide truncate">侍賞・ペンキ屋賞 ルーレット</h1>
-                <p id="syncStatusText" class="text-[10px] text-slate-400 truncate">1位・侍・ペンキ屋除外 → 侍賞 → ペンキ屋賞</p>
+                <h1 class="font-bold text-sm leading-tight tracking-wide truncate">タナゴ釣果カウンター</h1>
+                <p id="wakeLockStatus" class="text-[10px] text-emerald-400 truncate">スリープ防止: 有効</p>
             </div>
         </div>
         <div class="flex items-center space-x-1 shrink-0">
-            <button onclick="toggleVoice()" id="voiceToggleBtn"
-                    class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">
-                🔊音声:ON
-            </button>
-            <button onclick="syncParticipantsFromSheet(false)"
-                    class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">
-                🔄 読込
-            </button>
-            <button onclick="resetLottery()"
-                    class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-bold shadow whitespace-nowrap">
-                🔄 リセット
-            </button>
+            <button onclick="toggleVoice()" id="voiceToggleBtn" class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">🔊音声:ON</button>
+            <button onclick="goToAppSleep()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-bold shadow whitespace-nowrap" title="画面を暗くして省電力">🌙スリープ</button>
+            <button onclick="toggleWakeLock()" id="wakeLockToggleBtn" class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">💡常時点灯ON</button>
+            <button onclick="toggleScreenLock()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold shadow">🔒</button>
+            <button onclick="openRankingModal()" class="px-2 py-1.5 rounded-lg bg-amber-600 text-white text-[10px] font-bold shadow">🏆</button>
         </div>
     </header>
 
-    <main class="flex-grow max-w-md w-full mx-auto px-3.5 py-3 flex flex-col gap-3">
+    <main class="flex-grow max-w-md w-full mx-auto px-3.5 py-3 flex flex-col justify-between gap-3 relative z-10">
 
-        <!-- 現在の抽選ステージ＆結果 -->
-        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-                <span id="stageBadge" class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700/60">
-                    STEP 1：侍賞 抽選
-                </span>
-                <span id="candidateCountLabel" class="text-[11px] font-mono text-slate-400">対象: 0名</span>
+        <!-- 選手名選択・入力画面（初回のみ表示） -->
+        <section id="nameSetupSection" class="bg-slate-900/95 backdrop-blur-sm rounded-2xl p-5 border border-slate-800 shadow-xl my-auto hidden">
+            <div class="flex items-center space-x-2 mb-2">
+                <span class="text-xl">🎣</span>
+                <h2 class="font-bold text-base text-slate-100">参加選手名の設定</h2>
             </div>
-
-            <div class="grid grid-cols-2 gap-2 text-xs">
-                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
-                    <span class="text-[10px] text-amber-400 font-bold block">🗡️ 侍賞</span>
-                    <span id="samuraiWinnerText" class="text-sm font-black text-slate-100 block truncate mt-0.5">未抽選</span>
+            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                あなたの選手名を入力して開始してください（管理者・本部操作を行う場合は「管理者」または「本部」と入力）。
+            </p>
+            <form onsubmit="handleNameSubmit(event)" class="space-y-3">
+                <div>
+                    <label for="playerNameInput" class="block text-xs font-bold text-slate-300 mb-1">選手名</label>
+                    <input type="text" id="playerNameInput" placeholder="例: 山田太郎"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
                 </div>
-                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
-                    <span class="text-[10px] text-sky-400 font-bold block">🖌️ ペンキ屋賞</span>
-                    <span id="painterWinnerText" class="text-sm font-black text-slate-100 block truncate mt-0.5">未抽選</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- ルーレット盤面 -->
-        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col items-center gap-3">
-            <div class="relative flex flex-col items-center justify-center w-full max-w-[290px]">
-                <div class="text-rose-400 text-2xl font-black leading-none -mb-1.5 z-10 drop-shadow">▼</div>
-                <canvas id="wheelCanvas" width="280" height="280"></canvas>
-            </div>
-
-            <button id="spinBtn" onclick="spinCurrentStage()"
-                    class="btn-active w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">
-                🎯 侍賞ルーレットを回す
-            </button>
-        </section>
-
-        <!-- 除外情報と現在の抽選対象リスト -->
-        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2">
-            <div class="flex items-center justify-between text-[11px] gap-2">
-                <span class="font-bold text-slate-200 shrink-0">📋 現在の抽選対象</span>
-                <span id="excludedInfoText" class="text-rose-300 font-bold truncate">除外: 1位 / 侍 / ペンキ屋</span>
-            </div>
-            <div id="candidateChips" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pt-0.5">
-                <span class="text-[11px] text-slate-500">参加者データを読み込み中...</span>
-            </div>
-        </section>
-
-        <!-- スプレッドシート参加者一覧・手動追加 -->
-        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2.5">
-            <div class="flex items-center justify-between">
-                <h2 class="text-xs font-bold text-slate-200">📊 大会参加者（1位・侍・ペンキ屋は除外）</h2>
-                <span id="allParticipantsCount" class="text-[11px] font-mono text-emerald-400">0人</span>
-            </div>
-            <form onsubmit="addManualParticipant(event)" class="flex gap-2">
-                <input type="text" id="manualNameInput" placeholder="手動追加（例: 〇〇さん）"
-                       class="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
+                <p id="nameErrorMsg" class="text-xs text-rose-400 font-bold hidden"></p>
                 <button type="submit"
-                        class="btn-active bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold px-3 py-2 rounded-xl text-xs shrink-0">
-                    追加
+                        class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm shadow-lg">
+                    この名前で開始
                 </button>
             </form>
-            <div id="allParticipantsList" class="space-y-1 text-xs max-h-36 overflow-y-auto"></div>
         </section>
 
+        <!-- メインカウント画面 -->
+        <div id="mainSection" class="flex flex-col justify-between flex-grow gap-3">
+            <section class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-3.5 border border-slate-800 shadow-lg flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="min-w-0">
+                        <span class="text-[10px] text-slate-400 uppercase font-bold block">参加選手</span>
+                        <div class="flex items-center space-x-1.5 flex-wrap">
+                            <span id="assignedParticipantName" class="text-sm font-extrabold text-emerald-300 truncate">-</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-1 shrink-0">
+                        <button onclick="triggerBgImagePicker()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded-lg font-bold whitespace-nowrap">🖼 背景</button>
+                        <button id="clearBgBtn" onclick="clearBgImage()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-400 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">解除</button>
+                        <button onclick="resetPlayerName()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-lg font-bold whitespace-nowrap">名前変更</button>
+                    </div>
+                </div>
+                <input type="file" id="bgImageInput" accept="image/*" class="hidden" onchange="handleBgImageChange(event)">
+
+                <!-- 非タッチ入力（リモコン・キー・音声認識）ステータス -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2 text-[11px]">
+                    <div class="min-w-0">
+                        <span class="text-slate-400 font-bold block text-[10px] truncate">非タッチ操作（Space / Enter / リモコン）</span>
+                        <span id="lastKeyStatus" class="font-mono text-emerald-300 truncate block">待機中（開催中のみカウント可）</span>
+                    </div>
+                    <button onclick="toggleSpeechRecognition()" id="speechRecBtn"
+                            class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold shrink-0 whitespace-nowrap">
+                        🎤 音声認識:OFF
+                    </button>
+                </div>
+
+                <!-- 大会スケジュール・タイマー表示 -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center space-x-1.5">
+                            <span id="scheduleStateBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">待機中</span>
+                            <span id="scheduleRangeText" class="font-mono text-xs font-bold text-slate-200">--:-- 〜 --:--</span>
+                        </div>
+                        <span id="scheduleCountdownText" class="font-mono text-xs font-black text-amber-300">--:--</span>
+                    </div>
+                    <div id="adminScheduleControls" class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80 hidden">
+                        <div class="flex items-center space-x-1 flex-wrap gap-1">
+                            <button onclick="openScheduleModal()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2 py-1 rounded font-bold whitespace-nowrap">
+                                🕒 時刻設定
+                            </button>
+                        </div>
+                        <div class="flex items-center space-x-1 flex-wrap gap-1">
+                            <button id="adminStartBtn" onclick="manualStartTournament()" class="btn-active bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow whitespace-nowrap">
+                                ▶ 大会開始
+                            </button>
+                            <button id="adminEndBtn" onclick="manualEndTournament()" class="btn-active bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow whitespace-nowrap">
+                                ⏹ 大会終了
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 中央の丸いカウントボタン（終了時は非表示） -->
+            <section id="counterSection" class="flex flex-col items-center justify-center my-auto w-full space-y-3">
+                <div class="relative counter-stage flex items-center justify-center">
+                    <div id="counterPulseRing" class="absolute inset-0 rounded-full bg-emerald-500/15 border border-emerald-400/30 pulse-effect pointer-events-none"></div>
+                    <button id="mainCircleBtn" onclick="incrementCount()"
+                            class="btn-active counter-circle w-full h-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 border-4 border-emerald-300/70 text-slate-950 flex flex-col items-center justify-center select-none active:brightness-110 px-2 text-center">
+                        <span id="counterSubLabel" class="text-[11px] font-black tracking-wider text-emerald-950/90 mb-0.5 truncate max-w-full">開始前です</span>
+                        <span id="activeTotalDisplay" class="counter-num font-mono font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]">0</span>
+                        <span class="text-[11px] font-extrabold text-emerald-100 mt-0.5 bg-slate-950/35 px-2.5 py-0.5 rounded-full">匹</span>
+                    </button>
+                </div>
+
+                <!-- マイナス調整ボタン -->
+                <div class="flex items-center justify-center w-full max-w-xs">
+                    <button id="decrementBtn" onclick="decrementCount()" class="btn-active w-full bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2 px-4 rounded-xl text-xs font-bold shadow">
+                        ➖ 1減らす (-1)
+                    </button>
+                </div>
+            </section>
+
+            <!-- 終了時案内バナー（終了中のみ表示） -->
+            <section id="endedNoticeSection" class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-5 border border-rose-900/60 shadow-xl my-auto text-center space-y-2 hidden">
+                <div class="text-2xl">🏁</div>
+                <h2 class="font-bold text-sm text-rose-300">大会は終了しました</h2>
+                <p class="text-xs text-slate-400">次の大会開始までカウント操作は停止しています。下の「🏆 ランキング」から結果をご確認ください。</p>
+            </section>
+
+            <!-- アクションボタンエリア -->
+            <section class="space-y-2">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="openRankingModal()" class="btn-active bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs shadow-lg flex items-center justify-center space-x-1 whitespace-nowrap"><span>🏆 ランキング</span></button>
+                    <button onclick="syncWithCloud()" class="btn-active bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-emerald-400 font-bold py-2.5 px-3 rounded-xl text-xs shadow flex items-center justify-center space-x-1 whitespace-nowrap"><span>🔄 最新に同期</span></button>
+                </div>
+                <!-- 管理者用初期化ボタン（管理者・本部でのみ表示） -->
+                <button id="adminClearBtn" onclick="clearCloudSpreadsheet()" class="w-full btn-active bg-rose-950/70 hover:bg-rose-900/70 border border-rose-900/60 text-rose-300 font-bold py-2.5 px-3 rounded-xl text-xs shadow hidden flex items-center justify-center space-x-1"><span>🗑️ スプレッドシート全データ初期化</span></button>
+            </section>
+        </div>
     </main>
 
-    <div id="toast" class="fixed bottom-12 left-1/2 transform -translate-x-1/2 bg-slate-900 text-emerald-400 border border-slate-800 px-4 py-2 rounded-full text-xs font-bold shadow-xl transition-opacity duration-300 opacity-0 pointer-events-none z-50">
+    <!-- 大会開始・終了時刻設定モーダル -->
+    <div id="scheduleModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xs p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h2 class="font-bold text-slate-100 text-sm">🕒 大会開始・終了時刻設定</h2>
+                <button onclick="closeScheduleModal()" class="text-slate-400 hover:text-white text-base px-1">✕</button>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label for="startTimeInput" class="block text-slate-400 font-bold mb-1">大会開始時刻</label>
+                    <input type="time" id="startTimeInput" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label for="endTimeInput" class="block text-slate-400 font-bold mb-1">大会終了時刻</label>
+                    <input type="time" id="endTimeInput" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+                <p class="text-[11px] text-slate-400">開始時刻前および終了時刻後はカウント操作が停止します。</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button onclick="clearScheduleTimes()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs">クリア</button>
+                <button onclick="saveScheduleTimes()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs shadow">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ランキング速報モーダル -->
+    <div id="rankingModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/50 gap-2">
+                <div class="min-w-0">
+                    <h2 class="font-bold text-slate-100 text-sm truncate">🏆 リアルタイム釣果ランキング</h2>
+                    <p id="rankingVoiceStatus" class="text-[10px] text-emerald-400 hidden">上位3位を1分ごとに音声案内</p>
+                </div>
+                <div class="flex items-center space-x-1 shrink-0">
+                    <button id="rankingSpeakNowBtn" onclick="speakRankingNow(true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold hidden">🔊 今すぐ</button>
+                    <button onclick="closeRankingModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+                </div>
+            </div>
+            <div id="rankingList" class="p-4 overflow-y-auto space-y-2.5 flex-grow"></div>
+            <div class="p-4 border-t border-slate-800 bg-slate-950/50 flex justify-between items-center">
+                <button onclick="refreshRankingNow()" class="text-xs font-semibold text-emerald-400">🔄 最新に更新</button>
+                <button onclick="closeRankingModal()" class="bg-slate-800 text-slate-200 px-4 py-1.5 rounded-lg text-xs font-bold">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-16 left-1/2 transform -translate-x-1/2 bg-slate-900 text-emerald-400 border border-slate-800 px-4 py-2 rounded-full text-xs font-bold shadow-xl transition-opacity duration-300 opacity-0 pointer-events-none z-50">
         <span id="toastMsg">通知</span>
     </div>
 
     <script>
         const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzyMvVk1TR5IN-Z8-2BbwR7ZR9L70ObgQGZLQKL-TYQ9vCvYS1nLV4ujUm6Ifg_hLSNWg/exec";
-        const COLORS = ['#d97706', '#0284c7', '#059669', '#7c3aed', '#db2777', '#0d9488', '#ea580c', '#4f46e5'];
-        const SYSTEM_EXCLUDED_NAMES = ['管理者', '本部'];
-        const AWARD_EXCLUDED_NAMES = ['侍', 'ペンキ屋'];
+        const LOCAL_PARTICIPANTS_KEY = 'tanago_local_participants_v1';
+        const LOCAL_UPDATED_AT_KEY = 'tanago_local_updated_at_v1';
+        const LOCAL_CLEARED_AT_KEY = 'tanago_local_cleared_at_v1';
+        const LOCAL_SCHEDULE_KEY = 'tanago_local_schedule_v1';
+        const LOCAL_RESET_SESSION_KEY = 'tanago_reset_session_v1';
+        const LOCAL_ENDED_LOCK_KEY = 'tanago_ended_lock_v1';
 
-        // rankedMembers: 順位順に並んだ参加者配列 [{ name, total }]（先頭 index 0 が1位）
-        let rankedMembers = [];
-        let samuraiWinner = null;
-        let painterWinner = null;
-        // 'samurai' -> 'painter' -> 'done'
-        let lotteryStage = 'samurai';
+        let rankingVoiceInterval = null;
+        let keepAliveInterval = null;
+        let isSpeakingRanking = false;
+        let speechUnlocked = false;
+        const RANKING_VOICE_INTERVAL_MS = 60000; // 1分単位
+        const RANKING_VOICE_TOP_N = 3; // 上位3位まで
+
+        function applyFontScaleGuard() {
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;font-size:1rem;line-height:1;';
+            probe.textContent = 'M';
+            document.body.appendChild(probe);
+            const computedRemPx = parseFloat(window.getComputedStyle(probe).fontSize) || 16;
+            document.body.removeChild(probe);
+
+            const scale = Math.max(1, Math.min(2.2, computedRemPx / 16));
+            document.documentElement.style.setProperty('--font-scale', scale.toFixed(3));
+
+            if (scale > 1.12) {
+                document.body.classList.add('large-text-mode');
+            } else {
+                document.body.classList.remove('large-text-mode');
+            }
+        }
+
+        function normalizeCounts(rawCounts) {
+            if (!rawCounts || typeof rawCounts !== 'object') {
+                return { male: 0, female: 0, unknown: 0 };
+            }
+            return {
+                male: Number(rawCounts.male) || 0,
+                female: Number(rawCounts.female) || 0,
+                unknown: Number(rawCounts.unknown) || 0
+            };
+        }
+
+        function normalizeParticipantEntry(item) {
+            if (!item || typeof item !== 'object') return null;
+            const name = String(item.name || item.playerName || item.participant || '').trim();
+            if (!name) return null;
+
+            if (item.counts && typeof item.counts === 'object') {
+                return {
+                    name,
+                    counts: normalizeCounts(item.counts)
+                };
+            }
+
+            const directTotal = Number(item.total ?? item.count ?? item.score ?? 0);
+            return {
+                name,
+                counts: {
+                    male: Number(item.male) || 0,
+                    female: Number(item.female) || 0,
+                    unknown: (Number(item.male) || 0) + (Number(item.female) || 0) > 0
+                        ? (Number(item.unknown) || 0)
+                        : (Number.isFinite(directTotal) ? Math.max(0, directTotal) : 0)
+                }
+            };
+        }
+
+        function loadLocalParticipants() {
+            try {
+                const raw = localStorage.getItem(LOCAL_PARTICIPANTS_KEY);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return [];
+                return parsed.map(normalizeParticipantEntry).filter(Boolean);
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveLocalParticipants(list) {
+            try {
+                const normalized = (Array.isArray(list) ? list : [])
+                    .map(normalizeParticipantEntry)
+                    .filter(Boolean);
+                localStorage.setItem(LOCAL_PARTICIPANTS_KEY, JSON.stringify(normalized));
+                localStorage.setItem(LOCAL_UPDATED_AT_KEY, String(Date.now()));
+            } catch (e) {
+                console.warn('ローカル保存に失敗:', e);
+            }
+        }
+
+        function normalizeScheduleData(raw) {
+            if (!raw || typeof raw !== 'object') return null;
+            const startTime = typeof raw.startTime === 'string' && /^\d{2}:\d{2}$/.test(raw.startTime)
+                ? raw.startTime
+                : (typeof raw.scheduleStartTime === 'string' && /^\d{2}:\d{2}$/.test(raw.scheduleStartTime) ? raw.scheduleStartTime : "");
+            const endTime = typeof raw.endTime === 'string' && /^\d{2}:\d{2}$/.test(raw.endTime)
+                ? raw.endTime
+                : (typeof raw.scheduleEndTime === 'string' && /^\d{2}:\d{2}$/.test(raw.scheduleEndTime) ? raw.scheduleEndTime : "");
+            const validPhases = ["idle", "running", "ended"];
+            const rawPhase = raw.phase || raw.tournamentPhase || "idle";
+            const phase = validPhases.includes(rawPhase) ? rawPhase : "idle";
+            const updatedAt = Number(raw.updatedAt) || 0;
+            const dayKey = typeof raw.dayKey === 'string' ? raw.dayKey : getTodayKey();
+            const sessionKey = typeof raw.sessionKey === 'string' ? raw.sessionKey : "";
+            return { startTime, endTime, phase, updatedAt, dayKey, sessionKey };
+        }
+
+        function loadLocalSchedule() {
+            try {
+                const rawStr = localStorage.getItem(LOCAL_SCHEDULE_KEY);
+                if (rawStr) {
+                    const norm = normalizeScheduleData(JSON.parse(rawStr));
+                    if (norm) return norm;
+                }
+            } catch (e) {}
+            const legacyStart = localStorage.getItem('tanago_schedule_start') || "";
+            const legacyEnd = localStorage.getItem('tanago_schedule_end') || "";
+            if (legacyStart || legacyEnd) {
+                return {
+                    startTime: /^\d{2}:\d{2}$/.test(legacyStart) ? legacyStart : "",
+                    endTime: /^\d{2}:\d{2}$/.test(legacyEnd) ? legacyEnd : "",
+                    phase: "idle",
+                    updatedAt: 0,
+                    dayKey: getTodayKey(),
+                    sessionKey: ""
+                };
+            }
+            return { startTime: "", endTime: "", phase: "idle", updatedAt: 0, dayKey: getTodayKey(), sessionKey: "" };
+        }
+
+        function saveLocalSchedule(sched) {
+            const norm = normalizeScheduleData(sched);
+            if (!norm) return;
+            try {
+                localStorage.setItem(LOCAL_SCHEDULE_KEY, JSON.stringify(norm));
+                localStorage.setItem('tanago_schedule_start', norm.startTime);
+                localStorage.setItem('tanago_schedule_end', norm.endTime);
+            } catch (e) {}
+        }
+
+        function loadEndedLockState() {
+            try {
+                const raw = localStorage.getItem(LOCAL_ENDED_LOCK_KEY);
+                if (!raw) return { locked: false, lockedAt: 0, sessionKey: "" };
+                const parsed = JSON.parse(raw);
+                return {
+                    locked: Boolean(parsed.locked),
+                    lockedAt: Number(parsed.lockedAt) || 0,
+                    sessionKey: String(parsed.sessionKey || "")
+                };
+            } catch (e) {
+                return { locked: false, lockedAt: 0, sessionKey: "" };
+            }
+        }
+
+        function setEndedLockState(locked, lockedAt = Date.now(), sessionKey = "") {
+            endedLockState = locked
+                ? { locked: true, lockedAt: Number(lockedAt) || Date.now(), sessionKey: String(sessionKey || "") }
+                : { locked: false, lockedAt: 0, sessionKey: "" };
+            try {
+                if (endedLockState.locked) {
+                    localStorage.setItem(LOCAL_ENDED_LOCK_KEY, JSON.stringify(endedLockState));
+                } else {
+                    localStorage.removeItem(LOCAL_ENDED_LOCK_KEY);
+                }
+            } catch (e) {}
+        }
+
+        let assignedName = localStorage.getItem('tanago_player_name') || "";
+        let tournamentData = { participants: loadLocalParticipants() };
+        let pendingCloudSavePromise = Promise.resolve();
+        let wakeLock = null;
+        let isWakeLockEnabled = true;
+
+        let lastRemoteTriggerAt = 0;
+        const REMOTE_DEBOUNCE_MS = 350;
+        let speechRecognition = null;
+        let isSpeechRecEnabled = false;
+        let lastSpeechTriggerAt = 0;
+
+        let endedLockState = loadEndedLockState();
+        const initialSchedule = loadLocalSchedule();
+        let scheduleStartTime = initialSchedule.startTime;
+        let scheduleEndTime = initialSchedule.endTime;
+        let tournamentPhase = endedLockState.locked ? "ended" : initialSchedule.phase;
+        let scheduleUpdatedAt = Math.max(initialSchedule.updatedAt || 0, endedLockState.lockedAt || 0);
+        let currentSessionKey = initialSchedule.sessionKey || "";
+        let autoStartTriggeredForDay = "";
+        let autoEndTriggeredForDay = "";
+        let lastAnnouncedPhase = "";
+
+        let bgImageDataUrl = localStorage.getItem('tanago_bg_image') || "";
 
         let voiceEnabled = true;
-        let currentAngle = 0;
-        let isSpinning = false;
-        let audioCtx = null;
+        const NORMAL_VOLUME = 0.6;
+        const HIGHLIGHT_VOLUME = 1.0;
+        const AUDIO_POOL_SIZE = 4;
 
-        function isAwardExcludedName(name) {
-            const trimmed = String(name || '').trim();
-            return AWARD_EXCLUDED_NAMES.includes(trimmed);
-        }
+        const SOUND_FILES = {
+            normal: './sounds/たなごちゃん.m4a',
+            katame: './sounds/katame.m4a',
+            ryome: './sounds/ryome.m4a',
+            tsunuke: './sounds/tsunuke.m4a',
+            '1soku': './sounds/1soku.m4a',
+            '2soku': './sounds/2soku.m4a',
+            '3soku': './sounds/3soku.m4a',
+            '4soku': './sounds/4soku.m4a',
+            '5soku': './sounds/5soku.m4a',
+            start: './sounds/taikaikaisi.m4a',
+            end: './sounds/taikaisyuryo.m4a'
+        };
 
-        function getTotalCount(item) {
-            if (!item || typeof item !== 'object') return 0;
-            if (typeof item.total === 'number') return item.total;
-            if (typeof item.count === 'number') return item.count;
-            if (typeof item.score === 'number') return item.score;
-            if (item.counts && typeof item.counts === 'object') {
-                return (Number(item.counts.male) || 0) +
-                       (Number(item.counts.female) || 0) +
-                       (Number(item.counts.unknown) || 0);
-            }
-            return 0;
-        }
+        const audioPools = {};
+        const poolIndices = {};
+        const loadErrors = {};
 
-        function normalizeAndSortParticipants(rawList) {
-            if (!Array.isArray(rawList)) return [];
-            return rawList
-                .map(item => {
-                    if (!item || typeof item !== 'object') return null;
-                    const name = String(item.name || item.playerName || item.participant || '').trim();
-                    if (!name || SYSTEM_EXCLUDED_NAMES.includes(name)) return null;
-                    return { name, total: getTotalCount(item) };
-                })
-                .filter(Boolean)
-                .sort((a, b) => b.total - a.total);
-        }
+        function resetAllCountsToZero(options = {}) {
+            const syncCloud = options.syncCloud !== false;
+            const notify = Boolean(options.notify);
 
-        async function syncParticipantsFromSheet(silent = true) {
-            if (!silent) showToast('スプレッドシートから読込中...');
-            try {
-                const sep = GAS_API_URL.includes('?') ? '&' : '?';
-                const res = await fetch(`${GAS_API_URL}${sep}t=${Date.now()}`, { cache: 'no-store' });
-                const data = await res.json();
-                const list = Array.isArray(data)
-                    ? data
-                    : (data && Array.isArray(data.participants) ? data.participants : []);
-
-                rankedMembers = normalizeAndSortParticipants(list);
-                document.getElementById('syncStatusText').innerText =
-                    `読込完了（${rankedMembers.length}名・1位/侍/ペンキ屋除外）`;
-                renderAll();
-                if (!silent) showToast('参加者データを更新しました');
-            } catch (err) {
-                console.error('参加者取得エラー:', err);
-                document.getElementById('syncStatusText').innerText =
-                    '読込失敗（手動追加または再読込をお試しください）';
-                renderAll();
-                if (!silent) showToast('スプレッドシート読込に失敗しました');
-            }
-        }
-
-        function getFirstPlaceName() {
-            return rankedMembers.length > 0 ? rankedMembers[0].name : null;
-        }
-
-        function getCurrentCandidates() {
-            // 1位（先頭 index 0）および「侍」「ペンキ屋」は常に抽選対象から除外
-            const eligible = rankedMembers
-                .slice(1)
-                .map(m => m.name)
-                .filter(name => !isAwardExcludedName(name));
-
-            if (lotteryStage === 'samurai') {
-                return eligible;
-            }
-            if (lotteryStage === 'painter') {
-                // 侍賞当選者を除外
-                return eligible.filter(name => name !== samuraiWinner);
-            }
-            return [];
-        }
-
-        function unlockAndResumeAudio() {
-            try {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (AudioContext) {
-                    if (!audioCtx) audioCtx = new AudioContext();
-                    if (audioCtx.state === 'suspended') audioCtx.resume();
-                }
-            } catch (e) {}
-            if ('speechSynthesis' in window) {
-                try {
-                    window.speechSynthesis.resume();
-                } catch (e) {}
-            }
-        }
-
-        function playTickSound() {
-            if (!voiceEnabled) return;
-            try {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (!AudioContext) return;
-                if (!audioCtx) audioCtx = new AudioContext();
-                if (audioCtx.state === 'suspended') audioCtx.resume();
-
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(800, audioCtx.currentTime);
-                gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.035);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.04);
-            } catch (e) {}
-        }
-
-        function playWinFanfare() {
-            if (!voiceEnabled) return;
-            try {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (!AudioContext) return;
-                if (!audioCtx) audioCtx = new AudioContext();
-                if (audioCtx.state === 'suspended') audioCtx.resume();
-
-                const notes = [523.25, 659.25, 783.99, 1046.5];
-                notes.forEach((freq, idx) => {
-                    const start = audioCtx.currentTime + idx * 0.09;
-                    const osc = audioCtx.createOscillator();
-                    const gain = audioCtx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(freq, start);
-                    gain.gain.setValueAtTime(0.12, start);
-                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
-                    osc.connect(gain);
-                    gain.connect(audioCtx.destination);
-                    osc.start(start);
-                    osc.stop(start + 0.26);
-                });
-            } catch (e) {}
-        }
-
-        function speakText(text) {
-            if (!voiceEnabled || !('speechSynthesis' in window)) return;
-            try {
-                if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-                    window.speechSynthesis.cancel();
-                }
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'ja-JP';
-                u.rate = 1.05;
-                u.pitch = 1.1;
-                u.volume = 1.0;
-
-                const voices = window.speechSynthesis.getVoices() || [];
-                const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
-                if (jaVoice) u.voice = jaVoice;
-
-                window.speechSynthesis.resume();
-                window.speechSynthesis.speak(u);
-            } catch (e) {}
-        }
-
-        function toggleVoice() {
-            voiceEnabled = !voiceEnabled;
-            unlockAndResumeAudio();
-            updateVoiceButton();
-            showToast(voiceEnabled ? '音声：ON' : '音声：OFF');
-        }
-
-        function updateVoiceButton() {
-            const btn = document.getElementById('voiceToggleBtn');
-            if (!btn) return;
-            if (voiceEnabled) {
-                btn.innerText = '🔊音声:ON';
-                btn.className = 'px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap';
-            } else {
-                btn.innerText = '🔇音声:OFF';
-                btn.className = 'px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold shadow whitespace-nowrap';
-            }
-        }
-
-        function drawWheel() {
-            const canvas = document.getElementById('wheelCanvas');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            const w = canvas.width;
-            const h = canvas.height;
-            const cx = w / 2;
-            const cy = h / 2;
-            const radius = Math.min(cx, cy) - 8;
-
-            ctx.clearRect(0, 0, w, h);
-            const candidates = getCurrentCandidates();
-
-            if (candidates.length === 0) {
-                ctx.beginPath();
-                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-                ctx.fillStyle = '#1e293b';
-                ctx.fill();
-                ctx.lineWidth = 4;
-                ctx.strokeStyle = '#334155';
-                ctx.stroke();
-
-                ctx.fillStyle = '#94a3b8';
-                ctx.font = 'bold 13px "Noto Sans JP", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(lotteryStage === 'done' ? '抽選完了' : '抽選対象なし', cx, cy);
-                return;
-            }
-
-            const sliceAngle = (Math.PI * 2) / candidates.length;
-            candidates.forEach((label, idx) => {
-                const startAngle = currentAngle + idx * sliceAngle;
-                const endAngle = startAngle + sliceAngle;
-
-                ctx.beginPath();
-                ctx.moveTo(cx, cy);
-                ctx.arc(cx, cy, radius, startAngle, endAngle);
-                ctx.closePath();
-                ctx.fillStyle = COLORS[idx % COLORS.length];
-                ctx.fill();
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = '#020617';
-                ctx.stroke();
-
-                ctx.save();
-                ctx.translate(cx, cy);
-                ctx.rotate(startAngle + sliceAngle / 2);
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
-                const shortText = label.length > 8 ? label.slice(0, 8) + '…' : label;
-                ctx.fillText(shortText, radius - 14, 0);
-                ctx.restore();
+            const list = Array.isArray(tournamentData.participants) ? tournamentData.participants : [];
+            list.forEach((p) => {
+                p.counts = { male: 0, female: 0, unknown: 0 };
             });
 
-            ctx.beginPath();
-            ctx.arc(cx, cy, 18, 0, Math.PI * 2);
-            ctx.fillStyle = '#0f172a';
-            ctx.fill();
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = '#f8fafc';
-            ctx.stroke();
-        }
-
-        function spinCurrentStage() {
-            if (isSpinning) return;
-            unlockAndResumeAudio();
-
-            const candidates = getCurrentCandidates();
-            if (candidates.length === 0) {
-                showToast('抽選対象者がいません');
-                return;
+            if (assignedName && !list.some(p => p.name === assignedName)) {
+                list.push({
+                    name: assignedName,
+                    counts: { male: 0, female: 0, unknown: 0 }
+                });
             }
 
-            const stageAtStart = lotteryStage;
-            isSpinning = true;
-            document.getElementById('spinBtn').disabled = true;
+            tournamentData.participants = list;
+            saveLocalParticipants(tournamentData.participants);
+            updateUI();
 
-            if (voiceEnabled) {
-                speakText(stageAtStart === 'samurai' ? '侍賞の抽選を始めます。' : 'ペンキ屋賞の抽選を始めます。');
+            if (notify) {
+                showToast('大会開始のためカウンターを0にリセットしました');
             }
-
-            const chosenIndex = Math.floor(Math.random() * candidates.length);
-            const chosenName = candidates[chosenIndex];
-
-            const sliceAngle = (Math.PI * 2) / candidates.length;
-            const pointerAngle = -Math.PI / 2;
-            const targetSliceCenter = chosenIndex * sliceAngle + sliceAngle / 2;
-            const extraSpins = (5 + Math.floor(Math.random() * 4)) * Math.PI * 2;
-            const startAngle = currentAngle;
-            const desiredMod = ((pointerAngle - targetSliceCenter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-            const currentMod = ((startAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-            let delta = desiredMod - currentMod;
-            if (delta < 0) delta += Math.PI * 2;
-            const totalDelta = extraSpins + delta;
-
-            const duration = 2800;
-            const startTime = performance.now();
-            let lastTickSlice = Math.floor(startAngle / sliceAngle);
-
-            function animate(now) {
-                const elapsed = now - startTime;
-                const progress = Math.min(1, elapsed / duration);
-                const easeOut = 1 - Math.pow(1 - progress, 3);
-                currentAngle = startAngle + totalDelta * easeOut;
-
-                const currentSlice = Math.floor(currentAngle / sliceAngle);
-                if (currentSlice !== lastTickSlice) {
-                    lastTickSlice = currentSlice;
-                    playTickSound();
-                }
-
-                drawWheel();
-
-                if (progress < 1) {
-                    requestAnimationFrame(animate);
-                } else {
-                    isSpinning = false;
-                    finalizeStageWinner(stageAtStart, chosenName);
-                }
-            }
-
-            requestAnimationFrame(animate);
-        }
-
-        function finalizeStageWinner(stage, winnerName) {
-            playWinFanfare();
-            if ('vibrate' in navigator) navigator.vibrate([40, 50, 80]);
-
-            if (stage === 'samurai') {
-                samuraiWinner = winnerName;
-                lotteryStage = 'painter';
-                renderAll();
-                showToast(`🗡️ 侍賞：${winnerName} さん！次はペンキ屋賞`);
-                speakText(`まずは侍賞の当選者は、${winnerName}さんです。おめでとうございます〜。次にペンキ屋賞を抽選します。`);
-            } else if (stage === 'painter') {
-                painterWinner = winnerName;
-                lotteryStage = 'done';
-                renderAll();
-                showToast(`🖌️ ペンキ屋賞：${winnerName} さん！`);
-                speakText(`ペンキ屋賞の当選者は、${winnerName}さんです。おめでとうございます。`);
-            }
-        }
-
-        function resetLottery() {
-            if (isSpinning) return;
-            samuraiWinner = null;
-            painterWinner = null;
-            lotteryStage = 'samurai';
-            renderAll();
-            showToast('抽選をリセットしました（侍賞から開始）');
-        }
-
-        function addManualParticipant(event) {
-            event.preventDefault();
-            if (isSpinning) return;
-            const input = document.getElementById('manualNameInput');
-            const name = input.value.trim();
-            if (!name) return;
-            if (SYSTEM_EXCLUDED_NAMES.includes(name) || isAwardExcludedName(name)) {
-                showToast('「侍」「ペンキ屋」は抽選対象外のため追加できません');
-                return;
-            }
-            if (rankedMembers.some(m => m.name === name)) {
-                showToast('すでに登録されています');
-                return;
-            }
-            rankedMembers.push({ name, total: 0 });
-            input.value = '';
-            renderAll();
-            showToast(`${name} を追加しました`);
-        }
-
-        function renderAll() {
-            const badge = document.getElementById('stageBadge');
-            const spinBtn = document.getElementById('spinBtn');
-            const samuraiEl = document.getElementById('samuraiWinnerText');
-            const painterEl = document.getElementById('painterWinnerText');
-            const candidates = getCurrentCandidates();
-            const firstName = getFirstPlaceName();
-
-            samuraiEl.innerText = samuraiWinner ? samuraiWinner : '未抽選';
-            painterEl.innerText = painterWinner ? painterWinner : '未抽選';
-            document.getElementById('candidateCountLabel').innerText = `対象: ${candidates.length}名`;
-
-            const exclParts = [];
-            if (firstName) exclParts.push(`1位(${firstName})`);
-            else exclParts.push('1位');
-            exclParts.push('侍', 'ペンキ屋');
-            if (lotteryStage !== 'samurai' && samuraiWinner) {
-                exclParts.push(`侍賞(${samuraiWinner})`);
-            }
-            document.getElementById('excludedInfoText').innerText = `除外: ${exclParts.join(' / ')}`;
-
-            if (lotteryStage === 'samurai') {
-                badge.innerText = 'STEP 1：侍賞 抽選';
-                badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700/60';
-                spinBtn.innerText = '🎯 侍賞ルーレットを回す';
-                spinBtn.className = 'btn-active w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg';
-                spinBtn.disabled = candidates.length === 0;
-            } else if (lotteryStage === 'painter') {
-                badge.innerText = 'STEP 2：ペンキ屋賞 抽選';
-                badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-300 border border-sky-700/60';
-                spinBtn.innerText = '🎨 ペンキ屋賞ルーレットを回す';
-                spinBtn.className = 'btn-active w-full bg-gradient-to-r from-sky-400 to-indigo-500 hover:from-sky-300 hover:to-indigo-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg';
-                spinBtn.disabled = candidates.length === 0;
-            } else {
-                badge.innerText = '抽選完了';
-                badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/60';
-                spinBtn.innerText = '✅ 両賞の抽選が完了しました';
-                spinBtn.className = 'btn-active w-full bg-slate-800 text-emerald-300 border border-emerald-700/50 font-black py-3 rounded-xl text-sm shadow';
-                spinBtn.disabled = true;
-            }
-
-            renderCandidateChips(candidates);
-            renderAllParticipants();
-            drawWheel();
-        }
-
-        function renderCandidateChips(candidates) {
-            const container = document.getElementById('candidateChips');
-            if (!container) return;
-            if (candidates.length === 0) {
-                container.innerHTML = `<span class="text-[11px] text-slate-500">${lotteryStage === 'done' ? '抽選終了' : '対象メンバーがいません'}</span>`;
-                return;
-            }
-            container.innerHTML = candidates.map(name =>
-                `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-950 border border-slate-700 text-slate-200">${escapeHtml(name)}</span>`
-            ).join('');
-        }
-
-        function renderAllParticipants() {
-            const listEl = document.getElementById('allParticipantsList');
-            const countEl = document.getElementById('allParticipantsCount');
-            if (countEl) countEl.innerText = `${rankedMembers.length}人`;
-            if (!listEl) return;
-
-            if (rankedMembers.length === 0) {
-                listEl.innerHTML = `<div class="text-slate-500 text-center py-2">参加者がありません</div>`;
-                return;
-            }
-
-            listEl.innerHTML = rankedMembers.map((m, idx) => {
-                const isFirst = idx === 0;
-                const isAwardExcluded = isAwardExcludedName(m.name);
-                const isSamurai = m.name === samuraiWinner;
-                const isPainter = m.name === painterWinner;
-                let tag = '';
-                if (isFirst) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold">1位除外</span>';
-                else if (isAwardExcluded) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 font-bold">対象外</span>';
-                else if (isSamurai) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold">🗡️侍賞</span>';
-                else if (isPainter) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 font-bold">🖌️ペンキ屋賞</span>';
-
-                const dimmed = isFirst || isAwardExcluded;
-
-                return `
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 ${dimmed ? 'opacity-60' : ''}">
-                        <div class="flex items-center space-x-2 min-w-0">
-                            <span class="font-mono text-slate-400 shrink-0">${idx + 1}位</span>
-                            <span class="font-bold text-slate-100 truncate">${escapeHtml(m.name)}</span>
-                        </div>
-                        <div class="flex items-center space-x-2 shrink-0">
-                            ${tag}
-                            <span class="font-mono text-emerald-400 font-bold">${m.total}匹</span>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
-        function showToast(msg) {
-            const t = document.getElementById('toast');
-            document.getElementById('toastMsg').innerText = msg;
-            t.classList.remove('opacity-0');
-            t.classList.add('opacity-100');
-            setTimeout(() => {
-                t.classList.remove('opacity-100');
-                t.classList.add('opacity-0');
-            }, 1800);
-        }
-
-        window.onload = () => {
-            updateVoiceButton();
-            renderAll();
-            syncParticipantsFromSheet(true);
-            if ('speechSynthesis' in window) {
-                window.speechSynthesis.getVoices();
-            }
-        };
-    </script>
-</body>
-</html>
+            if (syncCloud &&
