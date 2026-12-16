@@ -16,8 +16,9 @@
         }
         .btn-active:active { transform: scale(0.96); }
         #wheelCanvas {
-            max-width: 100%;
-            height: auto;
+            width: 280px;
+            height: 280px;
+            display: block;
             filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.55));
         }
     </style>
@@ -73,8 +74,8 @@
 
         <!-- ルーレット盤面 -->
         <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col items-center gap-3">
-            <div class="relative flex flex-col items-center justify-center w-full max-w-[290px]">
-                <div class="text-rose-400 text-2xl font-black leading-none -mb-1.5 z-10 drop-shadow">▼</div>
+            <div class="relative flex flex-col items-center justify-center">
+                <div class="text-rose-400 text-2xl font-black leading-none -mb-1.5 z-10 drop-shadow select-none">▼</div>
                 <canvas id="wheelCanvas" width="280" height="280"></canvas>
             </div>
 
@@ -124,11 +125,9 @@
         const SYSTEM_EXCLUDED_NAMES = ['管理者', '本部'];
         const AWARD_EXCLUDED_NAMES = ['侍', 'ペンキ屋'];
 
-        // rankedMembers: 順位順に並んだ参加者配列 [{ name, total }]（先頭 index 0 が1位）
         let rankedMembers = [];
         let samuraiWinner = null;
         let painterWinner = null;
-        // 'samurai' -> 'painter' -> 'done'
         let lotteryStage = 'samurai';
 
         let voiceEnabled = true;
@@ -141,13 +140,23 @@
             return ((rad % twoPi) + twoPi) % twoPi;
         }
 
+        // キャンバス上の真上（-Math.PI/2 = 1.5*PI）にあるスライス番号を直接取得
         function getSliceIndexAtPointer(angle, sliceCount) {
             if (sliceCount <= 0) return -1;
             const twoPi = Math.PI * 2;
             const sliceAngle = twoPi / sliceCount;
-            // 矢印は真上（Canvas座標系で 270度 = 1.5 * PI）
-            const pointerInWheel = normalizeAngle((Math.PI * 1.5) - angle);
-            return Math.floor(pointerInWheel / sliceAngle) % sliceCount;
+            const pointerAngle = normalizeAngle(Math.PI * 1.5);
+
+            for (let i = 0; i < sliceCount; i++) {
+                const start = normalizeAngle(angle + i * sliceAngle);
+                const end = normalizeAngle(angle + (i + 1) * sliceAngle);
+                if (start < end) {
+                    if (pointerAngle >= start && pointerAngle < end) return i;
+                } else {
+                    if (pointerAngle >= start || pointerAngle < end) return i;
+                }
+            }
+            return 0;
         }
 
         function isAwardExcludedName(name) {
@@ -210,7 +219,6 @@
         }
 
         function getCurrentCandidates() {
-            // 1位（先頭 index 0）および「侍」「ペンキ屋」は常に抽選対象から除外
             const eligible = rankedMembers
                 .slice(1)
                 .map(m => m.name)
@@ -220,7 +228,6 @@
                 return eligible;
             }
             if (lotteryStage === 'painter') {
-                // 侍賞当選者を除外
                 return eligible.filter(name => name !== samuraiWinner);
             }
             return [];
@@ -287,8 +294,19 @@
             } catch (e) {}
         }
 
-        function speakText(text) {
-            if (!voiceEnabled || !('speechSynthesis' in window)) return;
+        function speakText(text, onDone) {
+            let finished = false;
+            const done = () => {
+                if (finished) return;
+                finished = true;
+                if (typeof onDone === 'function') onDone();
+            };
+
+            if (!voiceEnabled || !('speechSynthesis' in window)) {
+                setTimeout(done, 400);
+                return;
+            }
+
             try {
                 if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
                     window.speechSynthesis.cancel();
@@ -303,9 +321,21 @@
                 const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
                 if (jaVoice) u.voice = jaVoice;
 
+                const fallbackTimer = setTimeout(done, 3500);
+                u.onend = () => {
+                    clearTimeout(fallbackTimer);
+                    done();
+                };
+                u.onerror = () => {
+                    clearTimeout(fallbackTimer);
+                    done();
+                };
+
                 window.speechSynthesis.resume();
                 window.speechSynthesis.speak(u);
-            } catch (e) {}
+            } catch (e) {
+                done();
+            }
         }
 
         function toggleVoice() {
@@ -393,31 +423,14 @@
             ctx.stroke();
         }
 
-        function spinCurrentStage() {
-            if (isSpinning) return;
-            unlockAndResumeAudio();
-
-            const candidates = getCurrentCandidates();
-            if (candidates.length === 0) {
-                showToast('抽選対象者がいません');
-                return;
-            }
-
-            const stageAtStart = lotteryStage;
-            isSpinning = true;
-            document.getElementById('spinBtn').disabled = true;
-
-            if (voiceEnabled) {
-                speakText(stageAtStart === 'samurai' ? '侍賞の抽選を始めます。' : 'ペンキ屋賞の抽選を始めます。');
-            }
-
+        function startWheelSpinAnimation(stageAtStart, candidates) {
             const twoPi = Math.PI * 2;
             const chosenIndex = Math.floor(Math.random() * candidates.length);
             const sliceAngle = twoPi / candidates.length;
 
-            // スライス chosenIndex の中央角度（盤面ローカル座標で 0〜2π）
+            // スライス chosenIndex の中央角度（ローカル座標）
             const sliceCenterLocal = chosenIndex * sliceAngle + sliceAngle / 2;
-            // このスライス中央を真上（1.5 * PI）に持ってくるための回転角（0〜2π）
+            // 真上（1.5 * PI）にスライス中央を合わせる回転角
             const targetMod = normalizeAngle((Math.PI * 1.5) - sliceCenterLocal);
             const currentMod = normalizeAngle(currentAngle);
 
@@ -430,7 +443,7 @@
 
             const duration = 2800;
             const startTime = performance.now();
-            let lastTickSlice = Math.floor(startAngle / sliceAngle);
+            let lastTickSlice = getSliceIndexAtPointer(startAngle, candidates.length);
 
             function animate(now) {
                 const elapsed = now - startTime;
@@ -438,7 +451,7 @@
                 const easeOut = 1 - Math.pow(1 - progress, 3);
                 currentAngle = startAngle + totalDelta * easeOut;
 
-                const currentSlice = Math.floor(currentAngle / sliceAngle);
+                const currentSlice = getSliceIndexAtPointer(currentAngle, candidates.length);
                 if (currentSlice !== lastTickSlice) {
                     lastTickSlice = currentSlice;
                     playTickSound();
@@ -453,7 +466,7 @@
                     drawWheel();
                     isSpinning = false;
 
-                    // 矢印が実際に指しているスライスを確定（chosenIndexと一致）
+                    // 矢印（▼）が実際に指しているスライスから当選者を確定
                     const pointedIdx = getSliceIndexAtPointer(currentAngle, candidates.length);
                     const finalWinner = candidates[pointedIdx >= 0 ? pointedIdx : chosenIndex];
                     finalizeStageWinner(stageAtStart, finalWinner);
@@ -461,6 +474,31 @@
             }
 
             requestAnimationFrame(animate);
+        }
+
+        // 1. 抽選ボタン → 2. 開始アナウンス → 3. ルーレット回転 → 4. 当選者発表
+        function spinCurrentStage() {
+            if (isSpinning) return;
+            unlockAndResumeAudio();
+
+            const candidates = getCurrentCandidates();
+            if (candidates.length === 0) {
+                showToast('抽選対象者がいません');
+                return;
+            }
+
+            const stageAtStart = lotteryStage;
+            isSpinning = true;
+            document.getElementById('spinBtn').disabled = true;
+
+            const startMsg = stageAtStart === 'samurai'
+                ? '侍賞を抽選します。'
+                : 'ペンキ屋賞を抽選します。';
+            showToast(startMsg);
+
+            speakText(startMsg, () => {
+                startWheelSpinAnimation(stageAtStart, candidates);
+            });
         }
 
         function finalizeStageWinner(stage, winnerName) {
@@ -537,13 +575,13 @@
                 badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700/60';
                 spinBtn.innerText = '🎯 侍賞ルーレットを回す';
                 spinBtn.className = 'btn-active w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg';
-                spinBtn.disabled = candidates.length === 0;
+                spinBtn.disabled = isSpinning || candidates.length === 0;
             } else if (lotteryStage === 'painter') {
                 badge.innerText = 'STEP 2：ペンキ屋賞 抽選';
                 badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-300 border border-sky-700/60';
                 spinBtn.innerText = '🎨 ペンキ屋賞ルーレットを回す';
                 spinBtn.className = 'btn-active w-full bg-gradient-to-r from-sky-400 to-indigo-500 hover:from-sky-300 hover:to-indigo-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg';
-                spinBtn.disabled = candidates.length === 0;
+                spinBtn.disabled = isSpinning || candidates.length === 0;
             } else {
                 badge.innerText = '抽選完了';
                 badge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/60';
