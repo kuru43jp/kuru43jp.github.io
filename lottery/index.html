@@ -29,7 +29,7 @@
             <div class="bg-amber-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0">特別賞</div>
             <div class="min-w-0">
                 <h1 class="font-bold text-sm leading-tight tracking-wide truncate">侍賞・ペンキ屋賞 ルーレット</h1>
-                <p id="syncStatusText" class="text-[10px] text-slate-400 truncate">1位除外 → 侍賞 → ペンキ屋賞（侍賞当選者除外）</p>
+                <p id="syncStatusText" class="text-[10px] text-slate-400 truncate">1位・侍・ペンキ屋除外 → 侍賞 → ペンキ屋賞</p>
             </div>
         </div>
         <div class="flex items-center space-x-1 shrink-0">
@@ -86,9 +86,9 @@
 
         <!-- 除外情報と現在の抽選対象リスト -->
         <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2">
-            <div class="flex items-center justify-between text-[11px]">
-                <span class="font-bold text-slate-200">📋 現在の抽選対象</span>
-                <span id="excludedInfoText" class="text-rose-300 font-bold truncate max-w-[65%]">除外: 1位</span>
+            <div class="flex items-center justify-between text-[11px] gap-2">
+                <span class="font-bold text-slate-200 shrink-0">📋 現在の抽選対象</span>
+                <span id="excludedInfoText" class="text-rose-300 font-bold truncate">除外: 1位 / 侍 / ペンキ屋</span>
             </div>
             <div id="candidateChips" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pt-0.5">
                 <span class="text-[11px] text-slate-500">参加者データを読み込み中...</span>
@@ -98,7 +98,7 @@
         <!-- スプレッドシート参加者一覧・手動追加 -->
         <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2.5">
             <div class="flex items-center justify-between">
-                <h2 class="text-xs font-bold text-slate-200">📊 大会参加者（1位は自動除外）</h2>
+                <h2 class="text-xs font-bold text-slate-200">📊 大会参加者（1位・侍・ペンキ屋は除外）</h2>
                 <span id="allParticipantsCount" class="text-[11px] font-mono text-emerald-400">0人</span>
             </div>
             <form onsubmit="addManualParticipant(event)" class="flex gap-2">
@@ -121,6 +121,8 @@
     <script>
         const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzyMvVk1TR5IN-Z8-2BbwR7ZR9L70ObgQGZLQKL-TYQ9vCvYS1nLV4ujUm6Ifg_hLSNWg/exec";
         const COLORS = ['#d97706', '#0284c7', '#059669', '#7c3aed', '#db2777', '#0d9488', '#ea580c', '#4f46e5'];
+        const SYSTEM_EXCLUDED_NAMES = ['管理者', '本部'];
+        const AWARD_EXCLUDED_NAMES = ['侍', 'ペンキ屋'];
 
         // rankedMembers: 順位順に並んだ参加者配列 [{ name, total }]（先頭 index 0 が1位）
         let rankedMembers = [];
@@ -133,6 +135,25 @@
         let currentAngle = 0;
         let isSpinning = false;
         let audioCtx = null;
+
+        function normalizeAngle(rad) {
+            const twoPi = Math.PI * 2;
+            return ((rad % twoPi) + twoPi) % twoPi;
+        }
+
+        function getSliceIndexAtPointer(angle, sliceCount) {
+            if (sliceCount <= 0) return -1;
+            const twoPi = Math.PI * 2;
+            const sliceAngle = twoPi / sliceCount;
+            // 矢印は真上（Canvas座標系で 270度 = 1.5 * PI）
+            const pointerInWheel = normalizeAngle((Math.PI * 1.5) - angle);
+            return Math.floor(pointerInWheel / sliceAngle) % sliceCount;
+        }
+
+        function isAwardExcludedName(name) {
+            const trimmed = String(name || '').trim();
+            return AWARD_EXCLUDED_NAMES.includes(trimmed);
+        }
 
         function getTotalCount(item) {
             if (!item || typeof item !== 'object') return 0;
@@ -153,7 +174,7 @@
                 .map(item => {
                     if (!item || typeof item !== 'object') return null;
                     const name = String(item.name || item.playerName || item.participant || '').trim();
-                    if (!name || name === '管理者' || name === '本部') return null;
+                    if (!name || SYSTEM_EXCLUDED_NAMES.includes(name)) return null;
                     return { name, total: getTotalCount(item) };
                 })
                 .filter(Boolean)
@@ -172,7 +193,7 @@
 
                 rankedMembers = normalizeAndSortParticipants(list);
                 document.getElementById('syncStatusText').innerText =
-                    `読込完了（${rankedMembers.length}名・1位除外）`;
+                    `読込完了（${rankedMembers.length}名・1位/侍/ペンキ屋除外）`;
                 renderAll();
                 if (!silent) showToast('参加者データを更新しました');
             } catch (err) {
@@ -189,14 +210,18 @@
         }
 
         function getCurrentCandidates() {
-            // 1位（先頭）は常に除外
-            const withoutFirst = rankedMembers.slice(1).map(m => m.name);
+            // 1位（先頭 index 0）および「侍」「ペンキ屋」は常に抽選対象から除外
+            const eligible = rankedMembers
+                .slice(1)
+                .map(m => m.name)
+                .filter(name => !isAwardExcludedName(name));
+
             if (lotteryStage === 'samurai') {
-                return withoutFirst;
+                return eligible;
             }
             if (lotteryStage === 'painter') {
                 // 侍賞当選者を除外
-                return withoutFirst.filter(name => name !== samuraiWinner);
+                return eligible.filter(name => name !== samuraiWinner);
             }
             return [];
         }
@@ -386,18 +411,21 @@
                 speakText(stageAtStart === 'samurai' ? '侍賞の抽選を始めます。' : 'ペンキ屋賞の抽選を始めます。');
             }
 
+            const twoPi = Math.PI * 2;
             const chosenIndex = Math.floor(Math.random() * candidates.length);
-            const chosenName = candidates[chosenIndex];
+            const sliceAngle = twoPi / candidates.length;
 
-            const sliceAngle = (Math.PI * 2) / candidates.length;
-            const pointerAngle = -Math.PI / 2;
-            const targetSliceCenter = chosenIndex * sliceAngle + sliceAngle / 2;
-            const extraSpins = (5 + Math.floor(Math.random() * 4)) * Math.PI * 2;
+            // スライス chosenIndex の中央角度（盤面ローカル座標で 0〜2π）
+            const sliceCenterLocal = chosenIndex * sliceAngle + sliceAngle / 2;
+            // このスライス中央を真上（1.5 * PI）に持ってくるための回転角（0〜2π）
+            const targetMod = normalizeAngle((Math.PI * 1.5) - sliceCenterLocal);
+            const currentMod = normalizeAngle(currentAngle);
+
+            let delta = normalizeAngle(targetMod - currentMod);
+            if (delta < 0.05) delta += twoPi;
+
+            const extraSpins = (5 + Math.floor(Math.random() * 4)) * twoPi;
             const startAngle = currentAngle;
-            const desiredMod = ((pointerAngle - targetSliceCenter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-            const currentMod = ((startAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-            let delta = desiredMod - currentMod;
-            if (delta < 0) delta += Math.PI * 2;
             const totalDelta = extraSpins + delta;
 
             const duration = 2800;
@@ -421,8 +449,14 @@
                 if (progress < 1) {
                     requestAnimationFrame(animate);
                 } else {
+                    currentAngle = startAngle + totalDelta;
+                    drawWheel();
                     isSpinning = false;
-                    finalizeStageWinner(stageAtStart, chosenName);
+
+                    // 矢印が実際に指しているスライスを確定（chosenIndexと一致）
+                    const pointedIdx = getSliceIndexAtPointer(currentAngle, candidates.length);
+                    const finalWinner = candidates[pointedIdx >= 0 ? pointedIdx : chosenIndex];
+                    finalizeStageWinner(stageAtStart, finalWinner);
                 }
             }
 
@@ -463,6 +497,10 @@
             const input = document.getElementById('manualNameInput');
             const name = input.value.trim();
             if (!name) return;
+            if (SYSTEM_EXCLUDED_NAMES.includes(name) || isAwardExcludedName(name)) {
+                showToast('「侍」「ペンキ屋」は抽選対象外のため追加できません');
+                return;
+            }
             if (rankedMembers.some(m => m.name === name)) {
                 showToast('すでに登録されています');
                 return;
@@ -488,6 +526,7 @@
             const exclParts = [];
             if (firstName) exclParts.push(`1位(${firstName})`);
             else exclParts.push('1位');
+            exclParts.push('侍', 'ペンキ屋');
             if (lotteryStage !== 'samurai' && samuraiWinner) {
                 exclParts.push(`侍賞(${samuraiWinner})`);
             }
@@ -543,15 +582,19 @@
 
             listEl.innerHTML = rankedMembers.map((m, idx) => {
                 const isFirst = idx === 0;
+                const isAwardExcluded = isAwardExcludedName(m.name);
                 const isSamurai = m.name === samuraiWinner;
                 const isPainter = m.name === painterWinner;
                 let tag = '';
                 if (isFirst) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold">1位除外</span>';
+                else if (isAwardExcluded) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 font-bold">対象外</span>';
                 else if (isSamurai) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold">🗡️侍賞</span>';
                 else if (isPainter) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 font-bold">🖌️ペンキ屋賞</span>';
 
+                const dimmed = isFirst || isAwardExcluded;
+
                 return `
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 ${isFirst ? 'opacity-60' : ''}">
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 ${dimmed ? 'opacity-60' : ''}">
                         <div class="flex items-center space-x-2 min-w-0">
                             <span class="font-mono text-slate-400 shrink-0">${idx + 1}位</span>
                             <span class="font-bold text-slate-100 truncate">${escapeHtml(m.name)}</span>
