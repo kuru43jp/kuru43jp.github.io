@@ -261,10 +261,10 @@
             <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/50 gap-2">
                 <div class="min-w-0">
                     <h2 class="font-bold text-slate-100 text-sm truncate">🏆 リアルタイム釣果ランキング</h2>
-                    <p id="rankingVoiceStatus" class="text-[10px] text-emerald-400">上位3位を1分ごとに音声案内</p>
+                    <p id="rankingVoiceStatus" class="text-[10px] text-emerald-400 hidden">上位3位を1分ごとに音声案内</p>
                 </div>
                 <div class="flex items-center space-x-1 shrink-0">
-                    <button onclick="speakRankingNow(true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold">🔊 今すぐ</button>
+                    <button id="rankingSpeakNowBtn" onclick="speakRankingNow(true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold hidden">🔊 今すぐ</button>
                     <button onclick="closeRankingModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
                 </div>
             </div>
@@ -291,6 +291,7 @@
 
         let rankingVoiceInterval = null;
         let isSpeakingRanking = false;
+        let speechUnlocked = false;
         const RANKING_VOICE_INTERVAL_MS = 60000; // 1分単位
         const RANKING_VOICE_TOP_N = 3; // 上位3位まで
 
@@ -737,6 +738,10 @@
 
         function resetPlayerName() {
             if (!confirm('参加選手名を変更しますか？')) return;
+            stopRankingVoiceTimer();
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
             if (isSpeechRecEnabled && speechRecognition) {
                 isSpeechRecEnabled = false;
                 try { speechRecognition.stop(); } catch (e) {}
@@ -846,6 +851,20 @@
         }
 
         initAudioPools();
+
+        function unlockSpeechSynthesis() {
+            if (speechUnlocked || !('speechSynthesis' in window)) return;
+            try {
+                const u = new SpeechSynthesisUtterance('');
+                u.volume = 0;
+                window.speechSynthesis.speak(u);
+                window.speechSynthesis.resume();
+                speechUnlocked = true;
+            } catch (e) {}
+        }
+
+        document.addEventListener('pointerdown', unlockSpeechSynthesis, { once: true });
+        document.addEventListener('touchstart', unlockSpeechSynthesis, { once: true });
 
         function toggleVoice() {
             voiceEnabled = !voiceEnabled;
@@ -1332,6 +1351,7 @@
         }
 
         function speakRankingNow(forceEvenIfOff = false) {
+            if (!isAdmin()) return;
             if (!forceEvenIfOff && !voiceEnabled) return;
             if (!('speechSynthesis' in window)) return;
 
@@ -1344,12 +1364,19 @@
             try {
                 isSpeakingRanking = true;
                 window.speechSynthesis.cancel();
+                window.speechSynthesis.resume();
 
                 const utterance = new SpeechSynthesisUtterance(speechText);
                 utterance.lang = 'ja-JP';
                 utterance.rate = 1.05;
                 utterance.pitch = 1.15;
                 utterance.volume = HIGHLIGHT_VOLUME;
+
+                const voices = window.speechSynthesis.getVoices();
+                const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('ja'));
+                if (jaVoice) {
+                    utterance.voice = jaVoice;
+                }
 
                 utterance.onend = () => {
                     isSpeakingRanking = false;
@@ -1358,7 +1385,10 @@
                     isSpeakingRanking = false;
                 };
 
-                window.speechSynthesis.speak(utterance);
+                setTimeout(() => {
+                    window.speechSynthesis.resume();
+                    window.speechSynthesis.speak(utterance);
+                }, 60);
             } catch (e) {
                 isSpeakingRanking = false;
             }
@@ -1366,9 +1396,11 @@
 
         function startRankingVoiceTimer() {
             stopRankingVoiceTimer();
+            if (!isAdmin()) return;
+
             rankingVoiceInterval = setInterval(() => {
                 const modal = document.getElementById('rankingModal');
-                if (!modal || modal.classList.contains('hidden')) {
+                if (!isAdmin() || !modal || modal.classList.contains('hidden')) {
                     stopRankingVoiceTimer();
                     return;
                 }
@@ -1487,12 +1519,20 @@
 
                 const clearBtn = document.getElementById('adminClearBtn');
                 const scheduleControls = document.getElementById('adminScheduleControls');
+                const rankingSpeakBtn = document.getElementById('rankingSpeakNowBtn');
+                const rankingVoiceStatus = document.getElementById('rankingVoiceStatus');
+
                 if (isAdmin()) {
                     clearBtn.classList.remove('hidden');
                     scheduleControls.classList.remove('hidden');
+                    if (rankingSpeakBtn) rankingSpeakBtn.classList.remove('hidden');
+                    if (rankingVoiceStatus) rankingVoiceStatus.classList.remove('hidden');
                 } else {
                     clearBtn.classList.add('hidden');
                     scheduleControls.classList.add('hidden');
+                    if (rankingSpeakBtn) rankingSpeakBtn.classList.add('hidden');
+                    if (rankingVoiceStatus) rankingVoiceStatus.classList.add('hidden');
+                    stopRankingVoiceTimer();
                 }
 
                 applyFontScaleGuard();
@@ -1745,8 +1785,11 @@
             renderRankingRows();
             document.getElementById('rankingModal').classList.remove('hidden');
 
-            speakRankingNow(false);
-            startRankingVoiceTimer();
+            if (isAdmin()) {
+                unlockSpeechSynthesis();
+                speakRankingNow(false);
+                startRankingVoiceTimer();
+            }
 
             await pendingCloudSavePromise.catch(() => {});
             await new Promise(resolve => setTimeout(resolve, 450));
