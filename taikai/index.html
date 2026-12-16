@@ -290,6 +290,7 @@
         const LOCAL_ENDED_LOCK_KEY = 'tanago_ended_lock_v1';
 
         let rankingVoiceInterval = null;
+        let keepAliveInterval = null;
         let isSpeakingRanking = false;
         let speechUnlocked = false;
         const RANKING_VOICE_INTERVAL_MS = 60000; // 1分単位
@@ -855,10 +856,11 @@
         function unlockSpeechSynthesis() {
             if (speechUnlocked || !('speechSynthesis' in window)) return;
             try {
-                const u = new SpeechSynthesisUtterance('');
+                // 空文字ではなく半角スペースで発話エンジンを同期起動
+                const u = new SpeechSynthesisUtterance(' ');
                 u.volume = 0;
+                u.rate = 10;
                 window.speechSynthesis.speak(u);
-                window.speechSynthesis.resume();
                 speechUnlocked = true;
             } catch (e) {}
         }
@@ -870,6 +872,7 @@
             voiceEnabled = !voiceEnabled;
             const btn = document.getElementById('voiceToggleBtn');
             if (voiceEnabled) {
+                unlockSpeechSynthesis();
                 btn.innerText = "🔊音声:ON";
                 btn.className = "px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap";
                 showToast("音声読み上げ：ON");
@@ -887,12 +890,15 @@
         function speakText(textToSpeak, isMilestone = false) {
             if (!voiceEnabled || !('speechSynthesis' in window)) return;
             try {
-                window.speechSynthesis.cancel();
+                if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                    window.speechSynthesis.cancel();
+                }
                 const utterance = new SpeechSynthesisUtterance(textToSpeak);
                 utterance.lang = 'ja-JP';
                 utterance.rate = 1.1;
                 utterance.pitch = 1.3;
                 utterance.volume = isMilestone ? HIGHLIGHT_VOLUME : NORMAL_VOLUME;
+                window.speechSynthesis.resume();
                 window.speechSynthesis.speak(utterance);
             } catch (e) {}
         }
@@ -1363,8 +1369,10 @@
 
             try {
                 isSpeakingRanking = true;
-                window.speechSynthesis.cancel();
-                window.speechSynthesis.resume();
+                // 発話中の場合のみキャンセル（iOS Safariでのcancel直後の無音化を回避）
+                if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                    window.speechSynthesis.cancel();
+                }
 
                 const utterance = new SpeechSynthesisUtterance(speechText);
                 utterance.lang = 'ja-JP';
@@ -1385,10 +1393,10 @@
                     isSpeakingRanking = false;
                 };
 
-                setTimeout(() => {
-                    window.speechSynthesis.resume();
-                    window.speechSynthesis.speak(utterance);
-                }, 60);
+                // setTimeoutを使わず、ユーザー操作の同期コンテキスト内で直接speak()を実行
+                window.speechSynthesis.resume();
+                window.speechSynthesis.speak(utterance);
+                speechUnlocked = true;
             } catch (e) {
                 isSpeakingRanking = false;
             }
@@ -1397,6 +1405,13 @@
         function startRankingVoiceTimer() {
             stopRankingVoiceTimer();
             if (!isAdmin()) return;
+
+            // モバイルブラウザで音声エンジンがスリープするのを防ぐ定期resume（Keep-Alive）
+            keepAliveInterval = setInterval(() => {
+                if ('speechSynthesis' in window && !window.speechSynthesis.speaking) {
+                    window.speechSynthesis.resume();
+                }
+            }, 10000);
 
             rankingVoiceInterval = setInterval(() => {
                 const modal = document.getElementById('rankingModal');
@@ -1412,6 +1427,10 @@
             if (rankingVoiceInterval !== null) {
                 clearInterval(rankingVoiceInterval);
                 rankingVoiceInterval = null;
+            }
+            if (keepAliveInterval !== null) {
+                clearInterval(keepAliveInterval);
+                keepAliveInterval = null;
             }
             isSpeakingRanking = false;
         }
@@ -1433,6 +1452,9 @@
             requestWakeLock();
             if ('speechSynthesis' in window) {
                 window.speechSynthesis.getVoices();
+                window.speechSynthesis.onvoiceschanged = () => {
+                    window.speechSynthesis.getVoices();
+                };
             }
         };
 
@@ -1786,7 +1808,7 @@
             document.getElementById('rankingModal').classList.remove('hidden');
 
             if (isAdmin()) {
-                unlockSpeechSynthesis();
+                // 空発話を挟まずにタップ直後の同期処理でそのまま読み上げを開始
                 speakRankingNow(false);
                 startRankingVoiceTimer();
             }
