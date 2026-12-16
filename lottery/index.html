@@ -128,7 +128,7 @@
         let rankedMembers = [];
         let samuraiWinner = null;
         let painterWinner = null;
-        // 'samurai' -> 'painter_ready'（侍賞発表中・ボタン押下待ち） -> 'painter'（ペンキ屋賞抽選中） -> 'done'
+        // 'samurai' -> 'painter_ready'（侍賞発表中・ボタン押下待ち） -> 'painter'（ペンキ屋賞抽選中） -> 'done'（両賞発表完了）
         let lotteryStage = 'samurai';
 
         let voiceEnabled = true;
@@ -218,7 +218,7 @@
             return rankedMembers.length > 0 ? rankedMembers[0].name : null;
         }
 
-        // 侍賞当選者の除外は「ペンキ屋賞の抽選ボタンが押された後（lotteryStage === 'painter'）」に実施
+        // ペンキ屋賞発表後（done）でも参加者をクリアせず、ペンキ屋賞抽選時の候補を保持する
         function getCurrentCandidates() {
             const eligible = rankedMembers
                 .slice(1)
@@ -228,10 +228,10 @@
             if (lotteryStage === 'samurai' || lotteryStage === 'painter_ready') {
                 return eligible;
             }
-            if (lotteryStage === 'painter') {
+            if (lotteryStage === 'painter' || lotteryStage === 'done') {
                 return eligible.filter(name => name !== samuraiWinner);
             }
-            return [];
+            return eligible;
         }
 
         function unlockAndResumeAudio() {
@@ -384,7 +384,7 @@
                 ctx.font = 'bold 13px "Noto Sans JP", sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(lotteryStage === 'done' ? '抽選完了' : '抽選対象なし', cx, cy);
+                ctx.fillText('抽選対象なし', cx, cy);
                 return;
             }
 
@@ -474,14 +474,12 @@
             requestAnimationFrame(animate);
         }
 
-        // 抽選ボタン押下 → ペンキ屋賞の場合はここで侍賞当選者を除外 → アナウンス → ルーレット回転
         function spinCurrentStage() {
             if (isSpinning) return;
             unlockAndResumeAudio();
 
             let stageToRun = lotteryStage;
             if (stageToRun === 'painter_ready') {
-                // ペンキ屋賞の抽選ボタンが押されたタイミングで侍賞当選者を除外
                 lotteryStage = 'painter';
                 stageToRun = 'painter';
                 renderAll();
@@ -512,7 +510,6 @@
 
             if (stage === 'samurai') {
                 samuraiWinner = winnerName;
-                // 侍賞の発表中はまだルーレットから削除せず、ペンキ屋賞の抽選ボタン押下待ちにする
                 lotteryStage = 'painter_ready';
                 renderAll();
                 showToast(`🗡️ 侍賞：${winnerName} さん！次はペンキ屋賞`);
@@ -571,7 +568,7 @@
             if (firstName) exclParts.push(`1位(${firstName})`);
             else exclParts.push('1位');
             exclParts.push('侍', 'ペンキ屋');
-            if (lotteryStage === 'painter' && samuraiWinner) {
+            if ((lotteryStage === 'painter' || lotteryStage === 'done') && samuraiWinner) {
                 exclParts.push(`侍賞(${samuraiWinner})`);
             }
             document.getElementById('excludedInfoText').innerText = `除外: ${exclParts.join(' / ')}`;
@@ -605,7 +602,7 @@
             const container = document.getElementById('candidateChips');
             if (!container) return;
             if (candidates.length === 0) {
-                container.innerHTML = `<span class="text-[11px] text-slate-500">${lotteryStage === 'done' ? '抽選終了' : '対象メンバーがいません'}</span>`;
+                container.innerHTML = `<span class="text-[11px] text-slate-500">対象メンバーがいません</span>`;
                 return;
             }
             container.innerHTML = candidates.map(name =>
