@@ -946,4 +946,134 @@
                 return;
             }
 
-            container.innerHTML = logs.map((log) =>
+            container.innerHTML = logs.map((log) => {
+                const c = log.counts || { male: 0, female: 0, other: 0, any: 0 };
+                const hoursEntries = Object.entries(log.hourlyCounts || {});
+                const hourlyHtml = hoursEntries.length > 0
+                    ? `<div class="mt-2 pt-2 border-t border-slate-800/80 space-y-1 text-[10px] text-slate-400">
+                        ${hoursEntries.map(([hk, hc]) => {
+                            const hSum = (Number(hc.male) || 0) + (Number(hc.female) || 0) + (Number(hc.other) || 0) + (Number(hc.any) || 0);
+                            return `<div class="flex justify-between"><span>${escapeHtml(hk)}</span><span class="font-mono text-slate-300">${hSum}匹 (♂${hc.male || 0}/♀${hc.female || 0}/他${hc.other || 0}/単${hc.any || 0})</span></div>`;
+                        }).join('')}
+                       </div>`
+                    : '';
+
+                return `
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] text-slate-400 font-mono">${escapeHtml(log.date)}</span>
+                            <button onclick="deleteLog(${log.id})" class="text-[10px] text-rose-400 hover:text-rose-300 font-bold">削除</button>
+                        </div>
+                        <div class="font-bold text-slate-100 text-sm">${escapeHtml(log.location)} <span class="text-xs font-semibold text-emerald-400">(${escapeHtml(log.species)})</span></div>
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-amber-400 font-black text-base">${log.total} <span class="text-xs font-normal text-slate-400">匹</span></span>
+                            <span class="text-[11px] text-slate-300 font-mono">♂${c.male || 0} / ♀${c.female || 0} / 他${c.other || 0} / 単${c.any || 0}</span>
+                        </div>
+                        <div class="text-[10px] text-slate-400 font-mono">時間: ${escapeHtml(log.elapsed || '00:00:00')} / 時速: ${escapeHtml(log.rate || '0.0')}匹/h</div>
+                        ${hourlyHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function deleteLog(id) {
+            if (!confirm('この釣果ログを削除しますか？')) return;
+            const logs = getLogsFromStorage().filter(item => item.id !== id);
+            localStorage.setItem('tanago_m4a_logs_v1', JSON.stringify(logs));
+            renderHistoryList();
+            showToast('ログを削除しました');
+        }
+
+        function clearAllLogs() {
+            const logs = getLogsFromStorage();
+            if (logs.length === 0) { showToast('削除するログがありません'); return; }
+            if (!confirm('保存済みの釣果ログをすべて削除しますか？')) return;
+            localStorage.removeItem('tanago_m4a_logs_v1');
+            renderHistoryList();
+            showToast('すべてのログを削除しました');
+        }
+
+        function exportLogsCSV() {
+            const logs = getLogsFromStorage();
+            if (logs.length === 0) { showToast('書き出すログがありません'); return; }
+            const headers = ['日時', 'ポイント名', '魚種', '合計', '♂', '♀', 'その他', '単独', '経過時間', '時速(匹/h)'];
+            const rows = logs.map(l => {
+                const c = l.counts || {};
+                return [
+                    l.date, l.location, l.species, l.total,
+                    c.male || 0, c.female || 0, c.other || 0, c.any || 0,
+                    l.elapsed || '00:00:00', l.rate || '0.0'
+                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+            });
+            const bom = '\uFEFF';
+            const blob = new Blob([bom + [headers.join(','), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tanago_m4a_logs_${Date.now()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('CSVをダウンロードしました');
+        }
+
+        function saveStateToStorage() {
+            try {
+                localStorage.setItem('tanago_m4a_state_v1', JSON.stringify({
+                    counts, hourlyCounts, actionHistory,
+                    secondsElapsed, isTimerRunning, lastTickTimestamp,
+                    firstActionRealTime, pauseStartTimestamp, totalPauseDurationMs,
+                    hasAlerted2Hours,
+                    location: document.getElementById('locationInput').value,
+                    species: document.getElementById('speciesSelect').value
+                }));
+            } catch (e) {}
+        }
+
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem('tanago_m4a_state_v1');
+                if (!raw) return;
+                const state = JSON.parse(raw);
+                if (state.counts) counts = { ...counts, ...state.counts };
+                if (state.hourlyCounts) hourlyCounts = state.hourlyCounts;
+                if (Array.isArray(state.actionHistory)) actionHistory = state.actionHistory;
+                secondsElapsed = Number(state.secondsElapsed) || 0;
+                lastTickTimestamp = state.lastTickTimestamp || null;
+                firstActionRealTime = state.firstActionRealTime || null;
+                pauseStartTimestamp = state.pauseStartTimestamp || null;
+                totalPauseDurationMs = Number(state.totalPauseDurationMs) || 0;
+                hasAlerted2Hours = Boolean(state.hasAlerted2Hours);
+                isTimerRunning = Boolean(state.isTimerRunning);
+
+                if (typeof state.location === 'string') document.getElementById('locationInput').value = state.location;
+                if (typeof state.species === 'string') document.getElementById('speciesSelect').value = state.species;
+
+                if (!isTimerRunning && secondsElapsed > 0) {
+                    document.getElementById('startTimerBtn').innerText = '再開';
+                }
+            } catch (e) {}
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            t.classList.remove('opacity-0');
+            t.classList.add('opacity-100');
+            setTimeout(() => {
+                t.classList.remove('opacity-100');
+                t.classList.add('opacity-0');
+            }, 1500);
+        }
+    </script>
+</body>
+</html>
