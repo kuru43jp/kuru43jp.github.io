@@ -64,14 +64,17 @@
             <!-- Participants Counter -->
             <section id="counterArea" class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="font-bold text-sm text-emerald-300">参加者カウンター</h2>
+                    <div class="flex items-center gap-2">
+                        <h2 class="font-bold text-sm text-emerald-300">参加者カウンター</h2>
+                        <span id="totalCatchBadge" class="text-xs font-mono font-bold bg-slate-950 border border-slate-700 text-amber-300 px-2.5 py-0.5 rounded-full">合計 0 匹</span>
+                    </div>
                     <div class="flex gap-2">
                         <input id="newPlayerInput" type="text" placeholder="参加者名を追加..."
                                class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 w-44">
                         <button onclick="addPlayer()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg text-xs btn-active">追加</button>
                     </div>
                 </div>
-                <div id="playersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                <div id="playersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-h-[120px]"></div>
             </section>
 
             <!-- Ranking & Special Prize Roulette -->
@@ -113,8 +116,12 @@
             'マツダさん', 'バンブー', '侍'
         ];
 
+        function createDefaultPlayers() {
+            return DEFAULT_PLAYERS.map((name, idx) => ({ id: idx + 1, name, count: 0 }));
+        }
+
         let state = {
-            players: DEFAULT_PLAYERS.map((name, idx) => ({ id: idx + 1, name, count: 0 })),
+            players: createDefaultPlayers(),
             manualLock: false,
             endedBySchedule: false,
             voiceEnabled: true,
@@ -169,7 +176,16 @@
         }
 
         function isLocked() {
-            return state.manualLock || state.endedBySchedule;
+            return Boolean(state.manualLock || state.endedBySchedule);
+        }
+
+        function normalizePlayers(list) {
+            if (!Array.isArray(list) || list.length === 0) return createDefaultPlayers();
+            return list.map((p, idx) => ({
+                id: p && p.id != null ? p.id : idx + 1,
+                name: String((p && p.name) || `参加者${idx + 1}`),
+                count: Math.max(0, Number(p && p.count) || 0)
+            }));
         }
 
         function loadState() {
@@ -180,36 +196,45 @@
                 state = {
                     ...state,
                     ...parsed,
-                    prizeWinners: { '侍賞': null, 'ペンキ屋賞': null, ...(parsed.prizeWinners || {}) }
+                    players: normalizePlayers(parsed && parsed.players),
+                    prizeWinners: { '侍賞': null, 'ペンキ屋賞': null, ...((parsed && parsed.prizeWinners) || {}) }
                 };
                 document.getElementById('startTimeInput').value = state.startTime || '2027-01-03T07:00';
                 document.getElementById('endTimeInput').value = state.endTime || '2027-01-03T12:00';
-            } catch (e) {}
+            } catch (e) {
+                state.players = createDefaultPlayers();
+            }
         }
 
         function saveState() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-            saveDailySummaryLog();
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                saveDailySummaryLog();
+            } catch (e) {}
         }
 
         function saveDailySummaryLog() {
-            const now = new Date();
-            const dayKey = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
-            const sorted = getSortedPlayers();
-            const total = state.players.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
-            const logs = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
-            const entry = {
-                dayKey,
-                updatedAt: now.toISOString(),
-                total,
-                leader: sorted[0] ? `${sorted[0].name} (${sorted[0].count})` : '-',
-                prizeWinners: state.prizeWinners,
-                players: state.players
-            };
-            const idx = logs.findIndex((l) => l.dayKey === dayKey);
-            if (idx >= 0) logs[idx] = entry;
-            else logs.unshift(entry);
-            localStorage.setItem(LOG_KEY, JSON.stringify(logs));
+            try {
+                const now = new Date();
+                const dayKey = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
+                const sorted = getSortedPlayers();
+                const total = state.players.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
+                const rawLogs = localStorage.getItem(LOG_KEY);
+                const logs = rawLogs ? JSON.parse(rawLogs) : [];
+                const safeLogs = Array.isArray(logs) ? logs : [];
+                const entry = {
+                    dayKey,
+                    updatedAt: now.toISOString(),
+                    total,
+                    leader: sorted[0] ? `${sorted[0].name} (${sorted[0].count})` : '-',
+                    prizeWinners: state.prizeWinners,
+                    players: state.players
+                };
+                const idx = safeLogs.findIndex((l) => l && l.dayKey === dayKey);
+                if (idx >= 0) safeLogs[idx] = entry;
+                else safeLogs.unshift(entry);
+                localStorage.setItem(LOG_KEY, JSON.stringify(safeLogs));
+            } catch (e) {}
         }
 
         function saveConfig() {
@@ -304,7 +329,7 @@
         }
 
         function getSortedPlayers() {
-            return [...state.players].sort((a, b) => (b.count || 0) - (a.count || 0));
+            return [...state.players].sort((a, b) => (Number(b.count) || 0) - (Number(a.count) || 0));
         }
 
         function speakRanking(force = false) {
@@ -371,6 +396,7 @@
 
         function renderPrizeWinners() {
             const el = document.getElementById('prizeWinnersText');
+            if (!el) return;
             el.innerHTML = `
                 <div>侍賞: <strong class="text-indigo-300">${escapeHtml(state.prizeWinners['侍賞'] || '未抽選')}</strong></div>
                 <div>ペンキ屋賞: <strong class="text-pink-300">${escapeHtml(state.prizeWinners['ペンキ屋賞'] || '未抽選')}</strong></div>
@@ -379,11 +405,18 @@
 
         function render() {
             const grid = document.getElementById('playersGrid');
+            const totalBadge = document.getElementById('totalCatchBadge');
+            const rankingList = document.getElementById('rankingList');
+            if (!grid || !rankingList) return;
+
+            const total = state.players.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
+            if (totalBadge) totalBadge.textContent = `合計 ${total} 匹`;
+
             grid.innerHTML = state.players.map((p) => `
                 <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <div class="font-bold text-sm text-slate-100 truncate">${escapeHtml(p.name)}</div>
-                        <div class="font-mono text-2xl font-black text-amber-300">${p.count} <span class="text-xs text-slate-400">匹</span></div>
+                        <div class="font-mono text-2xl font-black text-amber-300">${Number(p.count) || 0} <span class="text-xs text-slate-400">匹</span></div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                         <button onclick="changeCount(${p.id}, -1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-lg btn-active">-1</button>
@@ -394,10 +427,10 @@
 
             const sorted = getSortedPlayers();
             const medals = ['🥇', '🥈', '🥉'];
-            document.getElementById('rankingList').innerHTML = sorted.slice(0, 5).map((p, idx) => `
+            rankingList.innerHTML = sorted.slice(0, 5).map((p, idx) => `
                 <li class="flex items-center justify-between bg-slate-950 border border-slate-800/80 rounded-lg px-3 py-2">
                     <span>${medals[idx] || (idx + 1) + '.'} <strong class="text-slate-100">${escapeHtml(p.name)}</strong></span>
-                    <span class="font-mono font-bold text-amber-300">${p.count}匹</span>
+                    <span class="font-mono font-bold text-amber-300">${Number(p.count) || 0}匹</span>
                 </li>
             `).join('');
 
@@ -448,13 +481,19 @@
             setTimeout(() => t.classList.add('opacity-0'), 1600);
         }
 
-        initAudio();
-        loadState();
-        document.getElementById('voiceBtn').textContent = state.voiceEnabled ? '音声:ON' : '音声:OFF';
-        document.getElementById('rankingAutoBtn').textContent = state.autoRankingEnabled ? '1分読上:ON' : '1分読上:OFF';
-        checkSchedulePhase();
-        render();
-        setInterval(checkSchedulePhase, 15000);
+        window.addEventListener('DOMContentLoaded', () => {
+            initAudio();
+            loadState();
+            document.getElementById('voiceBtn').textContent = state.voiceEnabled ? '音声:ON' : '音声:OFF';
+            document.getElementById('rankingAutoBtn').textContent = state.autoRankingEnabled ? '1分読上:ON' : '1分読上:OFF';
+            checkSchedulePhase();
+            render();
+            if (state.autoRankingEnabled) {
+                clearInterval(rankingTimer);
+                rankingTimer = setInterval(() => speakRanking(false), 60000);
+            }
+            setInterval(checkSchedulePhase, 15000);
+        });
     </script>
 </body>
 </html>
