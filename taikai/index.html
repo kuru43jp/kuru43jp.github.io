@@ -1,10 +1,11 @@
-
+fukasaku_ecup_prestart_lock-v2.html
+100%
 <!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-    <title>第2回 深作E-CUP 大会用カウンター（音声ランキング対応）</title>
+    <title>第2回 深作E-CUP 大会用カウンター（開始前操作ロック・音声ランキング対応）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
@@ -23,10 +24,10 @@
     <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2">
         <div>
             <h1 class="font-black text-base text-amber-300 tracking-wide">第2回 深作E-CUP 大会用カウンター</h1>
-            <p class="text-[11px] text-slate-400">ヒメプラ ｜ 2027/01/03 ｜ 音声ランキング対応（大会専用）</p>
+            <p class="text-[11px] text-slate-400">ヒメプラ ｜ 2027/01/03 ｜ 開始前ロック・音声ランキング対応</p>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap">
-            <span id="phaseBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40">待機中</span>
+            <span id="phaseBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-600/20 text-amber-300 border border-amber-500/40">開始前（操作不可）</span>
             <button id="voiceBtn" onclick="toggleVoice()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-emerald-400 text-xs font-bold">音声:ON</button>
             <button id="voiceGenderBtn" onclick="toggleVoiceGender()" class="px-2.5 py-1 rounded-lg bg-pink-600/20 text-pink-300 border border-pink-500/40 text-xs font-bold">声:女性</button>
             <button id="rankingAutoBtn" onclick="toggleRankingAuto()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-amber-300 text-xs font-bold">1分読上:OFF</button>
@@ -58,6 +59,20 @@
             </div>
         </section>
 
+        <!-- Roster / Name Registration (Always active before & during tournament) -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-0.5">
+                <h2 class="font-bold text-sm text-cyan-300">参加者名登録（開始前でも登録・削除可能）</h2>
+                <p id="lockNoticeText" class="text-[11px] text-amber-300">※ 大会開始まではカウント／リセット／CSV出力ボタンを無効化しています。「競技開始」で解除されます。</p>
+            </div>
+            <div class="flex gap-2">
+                <input id="newPlayerInput" type="text" placeholder="参加者名を入力..."
+                       onkeydown="if(event.key==='Enter') addPlayer()"
+                       class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 w-48">
+                <button onclick="addPlayer()" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs btn-active">登録</button>
+            </div>
+        </section>
+
         <!-- Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
@@ -69,12 +84,6 @@
                         <span id="totalCatchBadge" class="text-xs font-mono font-bold bg-slate-950 border border-slate-700 text-amber-300 px-2.5 py-0.5 rounded-full">合計 0 匹</span>
                         <span id="playerCountBadge" class="text-xs font-mono bg-slate-950 border border-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full">0 名</span>
                     </div>
-                    <div class="flex gap-2">
-                        <input id="newPlayerInput" type="text" placeholder="参加者名を追加..."
-                               onkeydown="if(event.key==='Enter') addPlayer()"
-                               class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 w-44">
-                        <button onclick="addPlayer()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg text-xs btn-active">追加</button>
-                    </div>
                 </div>
                 <div id="playersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-h-[140px]"></div>
             </section>
@@ -85,8 +94,8 @@
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <h2 class="font-bold text-sm text-amber-300">リアルタイム順位 (TOP5)</h2>
                         <div class="flex items-center gap-1.5">
-                            <button onclick="speakRanking(true, 3)" class="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-lg font-bold btn-active">TOP3読上</button>
-                            <button onclick="speakRanking(true, 5)" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2 py-1 rounded-lg font-bold btn-active">TOP5</button>
+                            <button id="top3SpeakBtn" onclick="speakRanking(true, 3)" class="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-lg font-bold btn-active">TOP3読上</button>
+                            <button id="top5SpeakBtn" onclick="speakRanking(true, 5)" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2 py-1 rounded-lg font-bold btn-active">TOP5</button>
                         </div>
                     </div>
 
@@ -113,7 +122,7 @@
     </div>
 
     <script>
-        const STORAGE_KEY = 'fukasaku_ecup_voice_ranking_v1';
+        const STORAGE_KEY = 'fukasaku_ecup_prestart_lock_v1';
 
         const DEFAULT_PLAYERS = [
             'オナラさん', '遠藤さん', 'ペンキ屋さん', 'モジャさん',
@@ -133,6 +142,7 @@
 
         let state = {
             players: createDefaultPlayers(),
+            started: false,
             manualLock: false,
             endedBySchedule: false,
             voiceEnabled: true,
@@ -237,8 +247,22 @@
             showToast('音声読み上げを停止しました');
         }
 
+        function isBeforeStart() {
+            const now = Date.now();
+            const startMs = new Date(state.startTime).getTime();
+            const reachedStartTime = Boolean(startMs && now >= startMs);
+            return !state.started && !reachedStartTime && !state.endedBySchedule;
+        }
+
         function isLocked() {
-            return Boolean(state.manualLock || state.endedBySchedule);
+            return Boolean(isBeforeStart() || state.manualLock || state.endedBySchedule);
+        }
+
+        function setButtonDisabled(el, disabled) {
+            if (!el) return;
+            el.disabled = Boolean(disabled);
+            el.classList.toggle('opacity-40', Boolean(disabled));
+            el.classList.toggle('cursor-not-allowed', Boolean(disabled));
         }
 
         function normalizePlayers(list) {
@@ -289,6 +313,7 @@
             state.endTime = document.getElementById('endTimeInput').value;
             saveState();
             checkSchedulePhase();
+            render();
         }
 
         function checkSchedulePhase() {
@@ -296,38 +321,60 @@
             const startMs = new Date(state.startTime).getTime();
             const endMs = new Date(state.endTime).getTime();
             const badge = document.getElementById('phaseBadge');
+            const notice = document.getElementById('lockNoticeText');
+
+            const beforeStart = isBeforeStart();
+            const locked = isLocked();
 
             if (state.manualLock) {
                 badge.textContent = '手動ロック中';
                 badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-600/20 text-rose-300 border border-rose-500/40';
-            } else if (endMs && now >= endMs && state.endedBySchedule) {
+                notice.textContent = '※ 手動ロック中です。参加者名の登録・削除のみ可能です。';
+            } else if (state.endedBySchedule || (endMs && now >= endMs && state.started)) {
                 badge.textContent = '競技終了（ロック）';
                 badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-600/20 text-rose-300 border border-rose-500/40';
-            } else if (startMs && now >= startMs && (!endMs || now < endMs)) {
+                notice.textContent = '※ 競技終了のためカウント操作はロックされています。CSV出力は可能です。';
+            } else if (beforeStart) {
+                badge.textContent = '開始前（操作不可）';
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-600/20 text-amber-300 border border-amber-500/40';
+                notice.textContent = '※ 大会開始まではカウント／リセット／CSV出力ボタンを無効化しています。「競技開始」で解除されます。';
+            } else {
                 badge.textContent = '競技中';
                 badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40';
-            } else {
-                badge.textContent = '待機中';
-                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-600/20 text-amber-300 border border-amber-500/40';
+                notice.textContent = '※ 競技中です。参加者名の登録・削除およびカウント操作が可能です。';
             }
 
-            document.getElementById('counterArea').classList.toggle('locked-ui', isLocked());
+            document.getElementById('counterArea').classList.toggle('locked-ui', locked);
             document.getElementById('lockToggleBtn').textContent = state.manualLock ? 'ロック解除' : 'ロック切替';
+
+            const resetBtn = document.querySelector('button[onclick="resetAllCounts()"]');
+            const csvBtn = document.querySelector('button[onclick="exportTournamentCSV()"]');
+            setButtonDisabled(resetBtn, beforeStart || state.endedBySchedule);
+            setButtonDisabled(csvBtn, beforeStart);
+            setButtonDisabled(document.getElementById('top3SpeakBtn'), beforeStart);
+            setButtonDisabled(document.getElementById('top5SpeakBtn'), beforeStart);
+
+            document.querySelectorAll('.count-btn, .rank-speak-btn').forEach((btn) => {
+                setButtonDisabled(btn, locked);
+            });
         }
 
         function startTournamentNow() {
+            state.started = true;
             state.manualLock = false;
             state.endedBySchedule = false;
             saveState();
             checkSchedulePhase();
+            render();
             playSound('start', '第2回深作E-CUP、競技を開始します');
-            showToast('競技を開始しました');
+            showToast('競技を開始しました（操作ロック解除）');
         }
 
         function endTournamentNow() {
             state.endedBySchedule = true;
             saveState();
             checkSchedulePhase();
+            render();
             speakRanking(true, 3);
             speak('競技終了です。カウンターをロックしました', false);
             showToast('競技を終了し、操作をロックしました');
@@ -337,6 +384,7 @@
             state.manualLock = !state.manualLock;
             saveState();
             checkSchedulePhase();
+            render();
             showToast(state.manualLock ? '操作をロックしました' : 'ロックを解除しました');
         }
 
@@ -348,7 +396,7 @@
             input.value = '';
             saveState();
             render();
-            showToast(`${name} さんを追加しました`);
+            showToast(`${name} さんを登録しました`);
         }
 
         function removePlayer(id) {
@@ -362,7 +410,7 @@
 
         function changePlayerCategory(id, category, delta) {
             if (isLocked()) {
-                showToast('競技終了・ロック中のため変更できません');
+                showToast(isBeforeStart() ? '大会開始前のため操作できません' : 'ロック中のため変更できません');
                 return;
             }
             const p = state.players.find((item) => item.id === id);
@@ -379,6 +427,10 @@
         }
 
         function resetAllCounts() {
+            if (isBeforeStart() || state.endedBySchedule) {
+                showToast('現在はリセットできません');
+                return;
+            }
             if (!confirm('全参加者のカウントを0にリセットしますか？')) return;
             state.players.forEach((p) => {
                 p.male = 0;
@@ -404,6 +456,10 @@
         }
 
         function speakRanking(force = false, limit = 3) {
+            if (isBeforeStart()) {
+                showToast('大会開始前のため読み上げできません');
+                return;
+            }
             const text = buildRankingSpeechText(limit);
             speak(text, true);
             if (force) showToast(`TOP${limit}ランキングを読み上げました`);
@@ -413,7 +469,9 @@
             clearInterval(rankingTimer);
             if (!state.autoRankingEnabled) return;
             const sec = Math.max(15, Number(state.rankingIntervalSec) || 60);
-            rankingTimer = setInterval(() => speakRanking(false, 3), sec * 1000);
+            rankingTimer = setInterval(() => {
+                if (!isBeforeStart()) speakRanking(false, 3);
+            }, sec * 1000);
         }
 
         function updateRankingInterval() {
@@ -430,7 +488,7 @@
             saveState();
             scheduleRankingTimer();
             if (state.autoRankingEnabled) {
-                speakRanking(false, 3);
+                if (!isBeforeStart()) speakRanking(false, 3);
                 showToast('ランキング自動読み上げをONにしました');
             } else {
                 showToast('ランキング自動読み上げをOFFにしました');
@@ -459,6 +517,7 @@
             const rankingList = document.getElementById('rankingList');
             if (!grid || !rankingList) return;
 
+            const locked = isLocked();
             const total = state.players.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
             if (totalBadge) totalBadge.textContent = `合計 ${total} 匹`;
             if (countBadge) countBadge.textContent = `${state.players.length} 名`;
@@ -476,14 +535,14 @@
                         </div>
                     </div>
                     <div class="grid grid-cols-3 gap-1.5">
-                        <button onclick="changePlayerCategory(${p.id}, 'male', 1)" class="bg-blue-950 hover:bg-blue-900 border border-blue-700/60 text-cyan-200 rounded-lg py-1.5 text-xs font-bold btn-active">♂ +1</button>
-                        <button onclick="changePlayerCategory(${p.id}, 'female', 1)" class="bg-rose-950 hover:bg-rose-900 border border-rose-700/60 text-rose-200 rounded-lg py-1.5 text-xs font-bold btn-active">♀ +1</button>
-                        <button onclick="changePlayerCategory(${p.id}, 'other', 1)" class="bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-200 rounded-lg py-1.5 text-xs font-bold btn-active">他 +1</button>
+                        <button ${locked ? 'disabled' : ''} onclick="changePlayerCategory(${p.id}, 'male', 1)" class="count-btn bg-blue-950 hover:bg-blue-900 border border-blue-700/60 text-cyan-200 rounded-lg py-1.5 text-xs font-bold btn-active">♂ +1</button>
+                        <button ${locked ? 'disabled' : ''} onclick="changePlayerCategory(${p.id}, 'female', 1)" class="count-btn bg-rose-950 hover:bg-rose-900 border border-rose-700/60 text-rose-200 rounded-lg py-1.5 text-xs font-bold btn-active">♀ +1</button>
+                        <button ${locked ? 'disabled' : ''} onclick="changePlayerCategory(${p.id}, 'other', 1)" class="count-btn bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-200 rounded-lg py-1.5 text-xs font-bold btn-active">他 +1</button>
                     </div>
                     <div class="grid grid-cols-3 gap-1.5">
-                        <button onclick="changePlayerCategory(${p.id}, 'male', -1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 rounded-md py-1 text-[10px] font-mono btn-active">♂ -1</button>
-                        <button onclick="changePlayerCategory(${p.id}, 'female', -1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 rounded-md py-1 text-[10px] font-mono btn-active">♀ -1</button>
-                        <button onclick="changePlayerCategory(${p.id}, 'other', -1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 rounded-md py-1 text-[10px] font-mono btn-active">他 -1</button>
+                        <button ${locked ? 'disabled' : ''} onclick="changePlayerCategory(${p.id}, 'male', -1)" class="count-btn bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 rounded-md py-1 text-[10px] font-mono btn-active">♂ -1</button>
+                        <button ${locked ? 'disabled' : ''} onclick="changePlayerCategory(${p.id}, 'female', -1)" class="count-btn bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 rounded-md py-1 text-[10px] font-mono btn-active">♀ -1</button>
+                        <button ${locked ? 'disabled' : ''} onclick="changePlayerCategory(${p.id}, 'other', -1)" class="count-btn bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 rounded-md py-1 text-[10px] font-mono btn-active">他 -1</button>
                     </div>
                 </div>
             `).join('');
@@ -495,13 +554,19 @@
                     <span class="truncate">${medals[idx] || (idx + 1) + '.'} <strong class="text-slate-100">${escapeHtml(p.name)}</strong></span>
                     <div class="flex items-center gap-2 shrink-0">
                         <span class="font-mono font-bold text-amber-300">${Number(p.count) || 0}匹</span>
-                        <button onclick="speak('${idx + 1}位、${escapeJs(p.name)}、${Number(p.count) || 0}匹', true)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-emerald-300 px-1.5 py-0.5 rounded">読上</button>
+                        <button ${locked ? 'disabled' : ''} onclick="speak('${idx + 1}位、${escapeJs(p.name)}、${Number(p.count) || 0}匹', true)" class="rank-speak-btn text-[10px] bg-slate-800 hover:bg-slate-700 text-emerald-300 px-1.5 py-0.5 rounded">読上</button>
                     </div>
                 </li>
             `).join('');
+
+            checkSchedulePhase();
         }
 
         function exportTournamentCSV() {
+            if (isBeforeStart()) {
+                showToast('大会開始前のためCSV出力できません');
+                return;
+            }
             const sorted = getSortedPlayers();
             const headers = ['順位', '参加者名', '合計', '♂', '♀', 'その他'];
             const rows = sorted.map((p, i) => [
@@ -550,10 +615,9 @@
             document.getElementById('voiceBtn').textContent = state.voiceEnabled ? '音声:ON' : '音声:OFF';
             document.getElementById('voiceGenderBtn').textContent = state.voiceGender === 'female' ? '声:女性' : '声:男性';
             document.getElementById('rankingAutoBtn').textContent = state.autoRankingEnabled ? '1分読上:ON' : '1分読上:OFF';
-            checkSchedulePhase();
             render();
             scheduleRankingTimer();
-            setInterval(checkSchedulePhase, 15000);
+            setInterval(() => { checkSchedulePhase(); render(); }, 15000);
         });
     </script>
 </body>
