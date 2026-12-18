@@ -1,9 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-    <title>第2回 深作E-CUP タナゴ釣り大会カウンター</title>
+    <title>第2回 深作E-CUP 大会用カウンター（音声ランキング対応）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
@@ -18,23 +19,22 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
 
-    <canvas id="fireworkCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-40 hidden"></canvas>
-
     <!-- Header -->
     <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2">
         <div>
-            <h1 class="font-black text-base text-amber-300 tracking-wide">第2回 深作E-CUP タナゴ釣り大会カウンター</h1>
-            <p class="text-[11px] text-slate-400">会場: ヒメプラ ｜ 開催日: 2027/01/03 ｜ 幹事運営モード</p>
+            <h1 class="font-black text-base text-amber-300 tracking-wide">第2回 深作E-CUP 大会用カウンター</h1>
+            <p class="text-[11px] text-slate-400">ヒメプラ ｜ 2027/01/03 ｜ 音声ランキング対応（大会専用）</p>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap">
             <span id="phaseBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40">待機中</span>
             <button id="voiceBtn" onclick="toggleVoice()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-emerald-400 text-xs font-bold">音声:ON</button>
+            <button id="voiceGenderBtn" onclick="toggleVoiceGender()" class="px-2.5 py-1 rounded-lg bg-pink-600/20 text-pink-300 border border-pink-500/40 text-xs font-bold">声:女性</button>
             <button id="rankingAutoBtn" onclick="toggleRankingAuto()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-amber-300 text-xs font-bold">1分読上:OFF</button>
-            <button onclick="exportTournamentCSV()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">CSV</button>
+            <button onclick="exportTournamentCSV()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">CSV出力</button>
         </div>
     </header>
 
-    <main class="max-w-5xl w-full mx-auto px-3 py-4 flex-grow space-y-4">
+    <main class="max-w-6xl w-full mx-auto px-3 py-4 flex-grow space-y-4">
 
         <!-- Schedule & Control Bar -->
         <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
@@ -58,46 +58,51 @@
             </div>
         </section>
 
-        <!-- Grid: Participants & Ranking/Roulette -->
+        <!-- Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
             <!-- Participants Counter -->
             <section id="counterArea" class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
                         <h2 class="font-bold text-sm text-emerald-300">参加者カウンター</h2>
                         <span id="totalCatchBadge" class="text-xs font-mono font-bold bg-slate-950 border border-slate-700 text-amber-300 px-2.5 py-0.5 rounded-full">合計 0 匹</span>
+                        <span id="playerCountBadge" class="text-xs font-mono bg-slate-950 border border-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full">0 名</span>
                     </div>
                     <div class="flex gap-2">
                         <input id="newPlayerInput" type="text" placeholder="参加者名を追加..."
+                               onkeydown="if(event.key==='Enter') addPlayer()"
                                class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 w-44">
                         <button onclick="addPlayer()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg text-xs btn-active">追加</button>
                     </div>
                 </div>
-                <div id="playersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-h-[120px]"></div>
+                <div id="playersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-h-[140px]"></div>
             </section>
 
-            <!-- Ranking & Special Prize Roulette -->
+            <!-- Ranking Voice Panel -->
             <aside class="space-y-4">
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h2 class="font-bold text-sm text-amber-300">リアルタイム順位 (TOP3)</h2>
-                        <button onclick="speakRanking(true)" class="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-lg font-bold btn-active">今すぐ読上</button>
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <h2 class="font-bold text-sm text-amber-300">リアルタイム順位 (TOP5)</h2>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="speakRanking(true, 3)" class="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-lg font-bold btn-active">TOP3読上</button>
+                            <button onclick="speakRanking(true, 5)" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2 py-1 rounded-lg font-bold btn-active">TOP5</button>
+                        </div>
                     </div>
-                    <ol id="rankingList" class="space-y-1.5 text-xs"></ol>
-                </section>
 
-                <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-                    <h2 class="font-bold text-sm text-pink-300">特別賞ルーレット（1位除外）</h2>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button onclick="spinPrizeRoulette('侍賞')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl text-xs btn-active">侍賞 抽選</button>
-                        <button onclick="spinPrizeRoulette('ペンキ屋賞')" class="bg-pink-600 hover:bg-pink-500 text-white font-bold py-2.5 rounded-xl text-xs btn-active">ペンキ屋賞 抽選</button>
+                    <div class="flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-[11px]">
+                        <span class="text-slate-400">自動読上間隔</span>
+                        <select id="rankingIntervalSelect" onchange="updateRankingInterval()"
+                                class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-amber-300 font-bold">
+                            <option value="30">30秒毎</option>
+                            <option value="60" selected>1分毎</option>
+                            <option value="180">3分毎</option>
+                            <option value="300">5分毎</option>
+                        </select>
+                        <button onclick="stopSpeech()" class="text-rose-400 hover:text-rose-300 font-bold">停止</button>
                     </div>
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
-                        <div id="rouletteDisplay" class="text-base font-black text-amber-300 tracking-wide">抽選待機中</div>
-                        <div id="prizeWinnersText" class="text-[11px] text-slate-400 mt-1.5 space-y-0.5"></div>
-                    </div>
-                    <button onclick="resetPrizeWinners()" class="w-full text-[11px] text-slate-400 hover:text-slate-200 py-1">当選履歴をリセット</button>
+
+                    <ol id="rankingList" class="space-y-1.5 text-xs"></ol>
                 </section>
             </aside>
         </div>
@@ -108,8 +113,7 @@
     </div>
 
     <script>
-        const STORAGE_KEY = 'fukasaku_ecup_v2_state';
-        const LOG_KEY = 'fukasaku_ecup_v2_logs';
+        const STORAGE_KEY = 'fukasaku_ecup_voice_ranking_v1';
 
         const DEFAULT_PLAYERS = [
             'オナラさん', '遠藤さん', 'ペンキ屋さん', 'モジャさん',
@@ -117,7 +121,14 @@
         ];
 
         function createDefaultPlayers() {
-            return DEFAULT_PLAYERS.map((name, idx) => ({ id: idx + 1, name, count: 0 }));
+            return DEFAULT_PLAYERS.map((name, idx) => ({
+                id: idx + 1,
+                name,
+                male: 0,
+                female: 0,
+                other: 0,
+                count: 0
+            }));
         }
 
         let state = {
@@ -125,8 +136,9 @@
             manualLock: false,
             endedBySchedule: false,
             voiceEnabled: true,
+            voiceGender: 'female',
             autoRankingEnabled: false,
-            prizeWinners: { '侍賞': null, 'ペンキ屋賞': null },
+            rankingIntervalSec: 60,
             startTime: '2027-01-03T07:00',
             endTime: '2027-01-03T12:00'
         };
@@ -139,17 +151,40 @@
         const audioPools = {};
         const poolIdx = {};
         let rankingTimer = null;
+        let audioUnlocked = false;
 
         function initAudio() {
             Object.keys(SOUND_FILES).forEach((key) => {
                 audioPools[key] = Array.from({ length: 3 }, () => {
                     const a = new Audio(SOUND_FILES[key]);
                     a.preload = 'auto';
+                    a.playsInline = true;
                     return a;
                 });
                 poolIdx[key] = 0;
             });
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
         }
+
+        async function unlockAudio() {
+            if (audioUnlocked) return;
+            try {
+                const firstKey = Object.keys(audioPools)[0];
+                if (firstKey && audioPools[firstKey][0]) {
+                    const a = audioPools[firstKey][0];
+                    a.muted = true;
+                    await a.play().catch(() => {});
+                    a.pause();
+                    a.currentTime = 0;
+                    a.muted = false;
+                }
+                audioUnlocked = true;
+            } catch (e) {}
+        }
+
+        document.addEventListener('pointerdown', () => { unlockAudio(); }, { once: true });
 
         function playSound(key, fallbackText) {
             if (!state.voiceEnabled) return;
@@ -158,21 +193,48 @@
                 const a = pool[poolIdx[key] % pool.length];
                 poolIdx[key]++;
                 a.currentTime = 0;
-                a.play().catch(() => speak(fallbackText));
+                a.play().catch(() => speak(fallbackText, false));
             } else {
-                speak(fallbackText);
+                speak(fallbackText, false);
             }
         }
 
-        function speak(text) {
+        function pickJapaneseVoice() {
+            if (!('speechSynthesis' in window)) return null;
+            const voices = window.speechSynthesis.getVoices() || [];
+            const jaVoices = voices.filter((v) => /ja/i.test(v.lang));
+            if (jaVoices.length === 0) return null;
+            const femaleHints = /kyoko|haruka|sayaka|mizuki|nanami|female|google 日本語/i;
+            const maleHints = /otoya|ichiro|keita|takumi|male/i;
+            if (state.voiceGender === 'male') {
+                return jaVoices.find((v) => maleHints.test(v.name)) || jaVoices[0];
+            }
+            return jaVoices.find((v) => femaleHints.test(v.name)) || jaVoices[0];
+        }
+
+        function speak(text, isAnnouncement = true) {
             if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
             try {
-                window.speechSynthesis.cancel();
+                if (isAnnouncement) window.speechSynthesis.cancel();
                 const u = new SpeechSynthesisUtterance(text);
                 u.lang = 'ja-JP';
-                u.rate = 1.05;
+                const voice = pickJapaneseVoice();
+                if (voice) u.voice = voice;
+                u.rate = state.voiceGender === 'female' ? 1.08 : 0.98;
+                u.pitch = state.voiceGender === 'female' ? 1.25 : 0.85;
+                u.volume = 1.0;
                 window.speechSynthesis.speak(u);
             } catch (e) {}
+        }
+
+        function stopSpeech() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            Object.values(audioPools).forEach((pool) => {
+                pool.forEach((a) => { a.pause(); a.currentTime = 0; });
+            });
+            showToast('音声読み上げを停止しました');
         }
 
         function isLocked() {
@@ -181,11 +243,21 @@
 
         function normalizePlayers(list) {
             if (!Array.isArray(list) || list.length === 0) return createDefaultPlayers();
-            return list.map((p, idx) => ({
-                id: p && p.id != null ? p.id : idx + 1,
-                name: String((p && p.name) || `参加者${idx + 1}`),
-                count: Math.max(0, Number(p && p.count) || 0)
-            }));
+            return list.map((p, idx) => {
+                const male = Math.max(0, Number(p && p.male) || 0);
+                const female = Math.max(0, Number(p && p.female) || 0);
+                const other = Math.max(0, Number(p && p.other) || 0);
+                const rawCount = Math.max(0, Number(p && p.count) || 0);
+                const total = male + female + other > 0 ? male + female + other : rawCount;
+                return {
+                    id: p && p.id != null ? p.id : idx + 1,
+                    name: String((p && p.name) || `参加者${idx + 1}`),
+                    male,
+                    female,
+                    other,
+                    count: total
+                };
+            });
         }
 
         function loadState() {
@@ -196,11 +268,11 @@
                 state = {
                     ...state,
                     ...parsed,
-                    players: normalizePlayers(parsed && parsed.players),
-                    prizeWinners: { '侍賞': null, 'ペンキ屋賞': null, ...((parsed && parsed.prizeWinners) || {}) }
+                    players: normalizePlayers(parsed && parsed.players)
                 };
                 document.getElementById('startTimeInput').value = state.startTime || '2027-01-03T07:00';
                 document.getElementById('endTimeInput').value = state.endTime || '2027-01-03T12:00';
+                document.getElementById('rankingIntervalSelect').value = String(state.rankingIntervalSec || 60);
             } catch (e) {
                 state.players = createDefaultPlayers();
             }
@@ -209,31 +281,6 @@
         function saveState() {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                saveDailySummaryLog();
-            } catch (e) {}
-        }
-
-        function saveDailySummaryLog() {
-            try {
-                const now = new Date();
-                const dayKey = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
-                const sorted = getSortedPlayers();
-                const total = state.players.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
-                const rawLogs = localStorage.getItem(LOG_KEY);
-                const logs = rawLogs ? JSON.parse(rawLogs) : [];
-                const safeLogs = Array.isArray(logs) ? logs : [];
-                const entry = {
-                    dayKey,
-                    updatedAt: now.toISOString(),
-                    total,
-                    leader: sorted[0] ? `${sorted[0].name} (${sorted[0].count})` : '-',
-                    prizeWinners: state.prizeWinners,
-                    players: state.players
-                };
-                const idx = safeLogs.findIndex((l) => l && l.dayKey === dayKey);
-                if (idx >= 0) safeLogs[idx] = entry;
-                else safeLogs.unshift(entry);
-                localStorage.setItem(LOG_KEY, JSON.stringify(safeLogs));
             } catch (e) {}
         }
 
@@ -281,7 +328,8 @@
             state.endedBySchedule = true;
             saveState();
             checkSchedulePhase();
-            speak('競技終了です。カウンターをロックしました');
+            speakRanking(true, 3);
+            speak('競技終了です。カウンターをロックしました', false);
             showToast('競技を終了し、操作をロックしました');
         }
 
@@ -296,21 +344,32 @@
             const input = document.getElementById('newPlayerInput');
             const name = input.value.trim();
             if (!name) return;
-            state.players.push({ id: Date.now(), name, count: 0 });
+            state.players.push({ id: Date.now(), name, male: 0, female: 0, other: 0, count: 0 });
             input.value = '';
             saveState();
             render();
             showToast(`${name} さんを追加しました`);
         }
 
-        function changeCount(id, delta) {
+        function removePlayer(id) {
+            if (!confirm('この参加者を一覧から削除しますか？')) return;
+            state.players = state.players.filter((p) => p.id !== id);
+            if (state.players.length === 0) state.players = createDefaultPlayers();
+            saveState();
+            render();
+            showToast('参加者を削除しました');
+        }
+
+        function changePlayerCategory(id, category, delta) {
             if (isLocked()) {
                 showToast('競技終了・ロック中のため変更できません');
                 return;
             }
             const p = state.players.find((item) => item.id === id);
             if (!p) return;
-            p.count = Math.max(0, (Number(p.count) || 0) + delta);
+            const nextVal = Math.max(0, (Number(p[category]) || 0) + delta);
+            p[category] = nextVal;
+            p.count = (Number(p.male) || 0) + (Number(p.female) || 0) + (Number(p.other) || 0);
             if (delta > 0) {
                 if (p.count === 10 || p.count % 100 === 0) playSound('tsunuke', `${p.name}さん、${p.count}匹達成です`);
                 else playSound('normal', 'たなご');
@@ -321,8 +380,12 @@
 
         function resetAllCounts() {
             if (!confirm('全参加者のカウントを0にリセットしますか？')) return;
-            state.players.forEach((p) => { p.count = 0; });
-            state.prizeWinners = { '侍賞': null, 'ペンキ屋賞': null };
+            state.players.forEach((p) => {
+                p.male = 0;
+                p.female = 0;
+                p.other = 0;
+                p.count = 0;
+            });
             saveState();
             render();
             showToast('全カウントをリセットしました');
@@ -332,95 +395,95 @@
             return [...state.players].sort((a, b) => (Number(b.count) || 0) - (Number(a.count) || 0));
         }
 
-        function speakRanking(force = false) {
+        function buildRankingSpeechText(limit = 3) {
             const sorted = getSortedPlayers();
-            if (sorted.length === 0) return;
-            const top3 = sorted.slice(0, 3)
-                .map((p, i) => `${i + 1}位、${p.name}、${p.count}匹`)
-                .join('。');
-            speak(`現在のランキングです。${top3}`);
-            if (force) showToast('TOP3ランキングを読み上げました');
+            if (sorted.length === 0) return '参加者が登録されていません';
+            const top = sorted.slice(0, limit);
+            const parts = top.map((p, i) => `${i + 1}位、${p.name}、${p.count}匹`);
+            return `現在のランキングです。${parts.join('。')}`;
+        }
+
+        function speakRanking(force = false, limit = 3) {
+            const text = buildRankingSpeechText(limit);
+            speak(text, true);
+            if (force) showToast(`TOP${limit}ランキングを読み上げました`);
+        }
+
+        function scheduleRankingTimer() {
+            clearInterval(rankingTimer);
+            if (!state.autoRankingEnabled) return;
+            const sec = Math.max(15, Number(state.rankingIntervalSec) || 60);
+            rankingTimer = setInterval(() => speakRanking(false, 3), sec * 1000);
+        }
+
+        function updateRankingInterval() {
+            state.rankingIntervalSec = Number(document.getElementById('rankingIntervalSelect').value) || 60;
+            saveState();
+            scheduleRankingTimer();
+            showToast(`自動読上間隔を${state.rankingIntervalSec}秒に変更しました`);
         }
 
         function toggleRankingAuto() {
             state.autoRankingEnabled = !state.autoRankingEnabled;
             const btn = document.getElementById('rankingAutoBtn');
             btn.textContent = state.autoRankingEnabled ? '1分読上:ON' : '1分読上:OFF';
-            clearInterval(rankingTimer);
+            saveState();
+            scheduleRankingTimer();
             if (state.autoRankingEnabled) {
-                rankingTimer = setInterval(() => speakRanking(false), 60000);
-                showToast('1分毎のTOP3読み上げをONにしました');
+                speakRanking(false, 3);
+                showToast('ランキング自動読み上げをONにしました');
             } else {
-                showToast('1分毎のTOP3読み上げをOFFにしました');
+                showToast('ランキング自動読み上げをOFFにしました');
             }
+        }
+
+        function toggleVoice() {
+            state.voiceEnabled = !state.voiceEnabled;
+            document.getElementById('voiceBtn').textContent = state.voiceEnabled ? '音声:ON' : '音声:OFF';
+            if (!state.voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
             saveState();
         }
 
-        function spinPrizeRoulette(prizeName) {
-            const sorted = getSortedPlayers();
-            if (sorted.length <= 1) {
-                showToast('抽選対象者が足りません');
-                return;
-            }
-            const firstPlaceId = sorted[0].id;
-            const alreadyWonNames = new Set(Object.values(state.prizeWinners).filter(Boolean));
-            const candidates = state.players.filter(
-                (p) => p.id !== firstPlaceId && !alreadyWonNames.has(p.name)
-            );
-            const pool = candidates.length > 0 ? candidates : state.players.filter((p) => p.id !== firstPlaceId);
-
-            const display = document.getElementById('rouletteDisplay');
-            let ticks = 0;
-            const spinInterval = setInterval(() => {
-                const temp = pool[ticks % pool.length];
-                display.textContent = `${prizeName}: ${temp.name} ...`;
-                ticks++;
-                if (ticks >= 18) {
-                    clearInterval(spinInterval);
-                    const winner = pool[Math.floor(Math.random() * pool.length)];
-                    state.prizeWinners[prizeName] = winner.name;
-                    display.textContent = `${prizeName} 当選：${winner.name} さん！`;
-                    saveState();
-                    renderPrizeWinners();
-                    speak(`${prizeName}の当選者は、${winner.name}さんです。おめでとうございます`);
-                }
-            }, 80);
-        }
-
-        function resetPrizeWinners() {
-            state.prizeWinners = { '侍賞': null, 'ペンキ屋賞': null };
-            document.getElementById('rouletteDisplay').textContent = '抽選待機中';
+        function toggleVoiceGender() {
+            state.voiceGender = state.voiceGender === 'female' ? 'male' : 'female';
+            const btn = document.getElementById('voiceGenderBtn');
+            btn.textContent = state.voiceGender === 'female' ? '声:女性' : '声:男性';
             saveState();
-            renderPrizeWinners();
-        }
-
-        function renderPrizeWinners() {
-            const el = document.getElementById('prizeWinnersText');
-            if (!el) return;
-            el.innerHTML = `
-                <div>侍賞: <strong class="text-indigo-300">${escapeHtml(state.prizeWinners['侍賞'] || '未抽選')}</strong></div>
-                <div>ペンキ屋賞: <strong class="text-pink-300">${escapeHtml(state.prizeWinners['ペンキ屋賞'] || '未抽選')}</strong></div>
-            `;
+            speak(`音声を${state.voiceGender === 'female' ? '女性' : '男性'}に切り替えました`, true);
         }
 
         function render() {
             const grid = document.getElementById('playersGrid');
             const totalBadge = document.getElementById('totalCatchBadge');
+            const countBadge = document.getElementById('playerCountBadge');
             const rankingList = document.getElementById('rankingList');
             if (!grid || !rankingList) return;
 
             const total = state.players.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
             if (totalBadge) totalBadge.textContent = `合計 ${total} 匹`;
+            if (countBadge) countBadge.textContent = `${state.players.length} 名`;
 
             grid.innerHTML = state.players.map((p) => `
-                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <div class="font-bold text-sm text-slate-100 truncate">${escapeHtml(p.name)}</div>
-                        <div class="font-mono text-2xl font-black text-amber-300">${Number(p.count) || 0} <span class="text-xs text-slate-400">匹</span></div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm text-slate-100 truncate">${escapeHtml(p.name)}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">♂${p.male || 0} / ♀${p.female || 0} / 他${p.other || 0}</div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <div class="font-mono text-2xl font-black text-amber-300">${Number(p.count) || 0}<span class="text-xs text-slate-400 ml-0.5">匹</span></div>
+                            <button onclick="removePlayer(${p.id})" class="text-[10px] text-slate-500 hover:text-rose-400 px-1.5 py-0.5">削除</button>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button onclick="changeCount(${p.id}, -1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-lg btn-active">-1</button>
-                        <button onclick="changeCount(${p.id}, 1)" class="w-14 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-lg btn-active">+1</button>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button onclick="changePlayerCategory(${p.id}, 'male', 1)" class="bg-blue-950 hover:bg-blue-900 border border-blue-700/60 text-cyan-200 rounded-lg py-1.5 text-xs font-bold btn-active">♂ +1</button>
+                        <button onclick="changePlayerCategory(${p.id}, 'female', 1)" class="bg-rose-950 hover:bg-rose-900 border border-rose-700/60 text-rose-200 rounded-lg py-1.5 text-xs font-bold btn-active">♀ +1</button>
+                        <button onclick="changePlayerCategory(${p.id}, 'other', 1)" class="bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-200 rounded-lg py-1.5 text-xs font-bold btn-active">他 +1</button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button onclick="changePlayerCategory(${p.id}, 'male', -1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 rounded-md py-1 text-[10px] font-mono btn-active">♂ -1</button>
+                        <button onclick="changePlayerCategory(${p.id}, 'female', -1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 rounded-md py-1 text-[10px] font-mono btn-active">♀ -1</button>
+                        <button onclick="changePlayerCategory(${p.id}, 'other', -1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 rounded-md py-1 text-[10px] font-mono btn-active">他 -1</button>
                     </div>
                 </div>
             `).join('');
@@ -428,37 +491,33 @@
             const sorted = getSortedPlayers();
             const medals = ['🥇', '🥈', '🥉'];
             rankingList.innerHTML = sorted.slice(0, 5).map((p, idx) => `
-                <li class="flex items-center justify-between bg-slate-950 border border-slate-800/80 rounded-lg px-3 py-2">
-                    <span>${medals[idx] || (idx + 1) + '.'} <strong class="text-slate-100">${escapeHtml(p.name)}</strong></span>
-                    <span class="font-mono font-bold text-amber-300">${Number(p.count) || 0}匹</span>
+                <li class="flex items-center justify-between bg-slate-950 border border-slate-800/80 rounded-lg px-3 py-2 gap-2">
+                    <span class="truncate">${medals[idx] || (idx + 1) + '.'} <strong class="text-slate-100">${escapeHtml(p.name)}</strong></span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="font-mono font-bold text-amber-300">${Number(p.count) || 0}匹</span>
+                        <button onclick="speak('${idx + 1}位、${escapeJs(p.name)}、${Number(p.count) || 0}匹', true)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-emerald-300 px-1.5 py-0.5 rounded">読上</button>
+                    </div>
                 </li>
             `).join('');
-
-            renderPrizeWinners();
-        }
-
-        function toggleVoice() {
-            state.voiceEnabled = !state.voiceEnabled;
-            document.getElementById('voiceBtn').textContent = state.voiceEnabled ? '音声:ON' : '音声:OFF';
-            saveState();
         }
 
         function exportTournamentCSV() {
             const sorted = getSortedPlayers();
-            const headers = ['順位', '参加者名', '釣果数', '侍賞', 'ペンキ屋賞'];
+            const headers = ['順位', '参加者名', '合計', '♂', '♀', 'その他'];
             const rows = sorted.map((p, i) => [
                 i + 1,
                 p.name,
                 p.count,
-                state.prizeWinners['侍賞'] === p.name ? '○' : '',
-                state.prizeWinners['ペンキ屋賞'] === p.name ? '○' : ''
+                p.male || 0,
+                p.female || 0,
+                p.other || 0
             ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','));
             const bom = '\uFEFF';
             const blob = new Blob([bom + [headers.join(','), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `fukasaku_ecup_2_${Date.now()}.csv`;
+            a.download = `fukasaku_ecup_ranking_${Date.now()}.csv`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -474,6 +533,10 @@
                 .replace(/"/g, '&quot;');
         }
 
+        function escapeJs(str) {
+            return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
         function showToast(msg) {
             const t = document.getElementById('toast');
             document.getElementById('toastMsg').textContent = msg;
@@ -485,13 +548,11 @@
             initAudio();
             loadState();
             document.getElementById('voiceBtn').textContent = state.voiceEnabled ? '音声:ON' : '音声:OFF';
+            document.getElementById('voiceGenderBtn').textContent = state.voiceGender === 'female' ? '声:女性' : '声:男性';
             document.getElementById('rankingAutoBtn').textContent = state.autoRankingEnabled ? '1分読上:ON' : '1分読上:OFF';
             checkSchedulePhase();
             render();
-            if (state.autoRankingEnabled) {
-                clearInterval(rankingTimer);
-                rankingTimer = setInterval(() => speakRanking(false), 60000);
-            }
+            scheduleRankingTimer();
             setInterval(checkSchedulePhase, 15000);
         });
     </script>
