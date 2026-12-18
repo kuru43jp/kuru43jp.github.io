@@ -224,7 +224,7 @@
 
     <footer class="bg-slate-900 border-t border-slate-800 py-1.5 px-4 text-center">
         <div class="max-w-md mx-auto text-[10px] text-slate-500">
-            タナゴ専用仕様 Final Ver (日次1件・合算整合版)
+            タナゴ専用仕様 Final Ver (日次1件・上書き同期版)
         </div>
     </footer>
 
@@ -850,52 +850,6 @@
             return `${dateObj.getFullYear()}/${String(dateObj.getMonth() + 1).padStart(2, '0')}/${String(dateObj.getDate()).padStart(2, '0')}`;
         }
 
-        function parseElapsedToSeconds(elapsedText) {
-            const parts = String(elapsedText || '00:00:00').split(':').map(n => Number(n) || 0);
-            if (parts.length === 3) {
-                return parts[0] * 3600 + parts[1] * 60 + parts[2];
-            }
-            return 0;
-        }
-
-        function formatSecondsToElapsed(sec) {
-            const s = Math.max(0, Math.floor(Number(sec) || 0));
-            const hrs = String(Math.floor(s / 3600)).padStart(2, '0');
-            const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
-            const secs = String(s % 60).padStart(2, '0');
-            return `${hrs}:${mins}:${secs}`;
-        }
-
-        function mergeCounts(baseObj, addObj) {
-            const b = baseObj || {};
-            const a = addObj || {};
-            return {
-                male: (Number(b.male) || 0) + (Number(a.male) || 0),
-                female: (Number(b.female) || 0) + (Number(a.female) || 0),
-                other: (Number(b.other) || 0) + (Number(a.other) || 0),
-                any: (Number(b.any) || 0) + (Number(a.any) || 0)
-            };
-        }
-
-        function mergeHourlyCounts(baseObj, addObj) {
-            const merged = {};
-            const keys = new Set([
-                ...Object.keys(baseObj || {}),
-                ...Object.keys(addObj || {})
-            ]);
-            keys.forEach((k) => {
-                const b = (baseObj && baseObj[k]) || {};
-                const a = (addObj && addObj[k]) || {};
-                merged[k] = {
-                    male: (Number(b.male) || 0) + (Number(a.male) || 0),
-                    female: (Number(b.female) || 0) + (Number(a.female) || 0),
-                    other: (Number(b.other) || 0) + (Number(a.other) || 0),
-                    any: (Number(b.any) || 0) + (Number(a.any) || 0)
-                };
-            });
-            return merged;
-        }
-
         function saveCurrentSession() {
             const total = getTotalCount();
             if (total === 0) { showToast('カウントが0のため保存できません'); return; }
@@ -903,6 +857,7 @@
             const location = document.getElementById('locationInput').value.trim() || '未設定ポイント';
             const species = document.getElementById('speciesSelect').value;
             const timerText = document.getElementById('timerDisplay').innerText;
+            const rateText = document.getElementById('catchRateDisplay').innerText;
             const now = new Date();
             const dayKey = getDayKey(now);
             const dateStr = `${dayKey} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -910,35 +865,8 @@
             const logs = getLogsFromStorage();
             const existingIndex = logs.findIndex((item) => (item.dayKey || String(item.date || '').slice(0, 10)) === dayKey);
 
-            if (existingIndex >= 0) {
-                const prev = logs[existingIndex];
-                const mergedCounts = mergeCounts(prev.counts, counts);
-                const mergedTotal = mergedCounts.male + mergedCounts.female + mergedCounts.other + mergedCounts.any;
-                const mergedHourly = mergeHourlyCounts(prev.hourlyCounts, hourlyCounts);
-                const mergedSeconds = parseElapsedToSeconds(prev.elapsed) + parseElapsedToSeconds(timerText);
-                const mergedRate = mergedSeconds > 0 ? (mergedTotal / (mergedSeconds / 3600)).toFixed(1) : mergedTotal.toFixed(1);
-
-                const updated = {
-                    ...prev,
-                    dayKey,
-                    date: dateStr,
-                    location,
-                    species,
-                    total: mergedTotal,
-                    counts: mergedCounts,
-                    hourlyCounts: mergedHourly,
-                    elapsed: formatSecondsToElapsed(mergedSeconds),
-                    rate: mergedRate
-                };
-                logs.splice(existingIndex, 1);
-                logs.unshift(updated);
-                localStorage.setItem('tanago_m4a_logs_v1', JSON.stringify(logs));
-                showToast('その日の履歴に合算して更新しました（1件管理）');
-                return;
-            }
-
-            logs.unshift({
-                id: Date.now(),
+            const entry = {
+                id: existingIndex >= 0 ? logs[existingIndex].id : Date.now(),
                 dayKey,
                 date: dateStr,
                 location,
@@ -947,8 +875,18 @@
                 counts: { ...counts },
                 hourlyCounts: JSON.parse(JSON.stringify(hourlyCounts)),
                 elapsed: timerText,
-                rate: document.getElementById('catchRateDisplay').innerText
-            });
+                rate: rateText
+            };
+
+            if (existingIndex >= 0) {
+                logs.splice(existingIndex, 1);
+                logs.unshift(entry);
+                localStorage.setItem('tanago_m4a_logs_v1', JSON.stringify(logs));
+                showToast('その日の履歴を最新の状態に更新しました');
+                return;
+            }
+
+            logs.unshift(entry);
             localStorage.setItem('tanago_m4a_logs_v1', JSON.stringify(logs));
             showToast('釣果ログに保存しました');
         }
