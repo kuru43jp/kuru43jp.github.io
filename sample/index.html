@@ -3,339 +3,361 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-    <title>タナゴ釣り大会 カウンター（大会用・開始時リセット）</title>
+    <title>タナゴカウンター - m4a音声対応版</title>
+    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
         :root {
             --font-scale: 1;
-            --circle-size: clamp(136px, calc(14rem / var(--font-scale)), 224px);
-            --count-font-size: clamp(2.25rem, calc(3.75rem / var(--font-scale)), 3.75rem);
+            --cat-btn-max: clamp(68px, calc(90px / var(--font-scale)), 90px);
+            --main-circle-max: clamp(148px, calc(210px / var(--font-scale)), 210px);
+            --giant-font-size: clamp(2rem, calc(3rem / var(--font-scale)), 3rem);
+            --cat-font-size: clamp(1.125rem, calc(1.5rem / var(--font-scale)), 1.5rem);
         }
         body {
-            font-family: 'Noto Sans JP', sans-serif;
+            font-family: 'Noto+Sans+JP', sans-serif;
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
-            background-color: #020617;
-            background-size: cover;
-            background-position: center;
-            background-repeat: no-repeat;
-            background-attachment: fixed;
+            overflow: hidden;
+        }
+        body.large-text-mode {
+            height: auto;
+            min-height: 100vh;
             overflow-x: hidden;
-        }
-        .bg-photo-active::before {
-            content: "";
-            position: fixed;
-            inset: 0;
-            background: rgba(2, 6, 23, 0.68);
-            backdrop-filter: blur(1px);
-            pointer-events: none;
-            z-index: 0;
-        }
-        .btn-active:active { transform: scale(0.95); }
-        .counter-stage {
-            width: var(--circle-size);
-            height: var(--circle-size);
-            max-width: 58vw;
-            max-height: 58vw;
-        }
-        .counter-circle {
-            border-radius: 9999px;
-            box-shadow: 0 12px 28px -6px rgba(16, 185, 129, 0.35), inset 0 2px 6px rgba(255, 255, 255, 0.25);
-            transition: transform 0.1s ease, filter 0.1s ease, opacity 0.2s ease, width 0.2s ease, height 0.2s ease;
-        }
-        .counter-num {
-            font-size: var(--count-font-size);
-            line-height: 1.05;
-        }
-        body.large-text-mode header {
-            padding-top: 0.5rem;
-            padding-bottom: 0.5rem;
+            overflow-y: auto;
         }
         body.large-text-mode main {
-            gap: 0.5rem;
-            padding-top: 0.5rem;
+            overflow: visible;
+            gap: 0.375rem;
+            padding-top: 0.375rem;
             padding-bottom: 0.5rem;
         }
+        body.large-text-mode header {
+            padding-top: 0.375rem;
+            padding-bottom: 0.375rem;
+        }
         body.large-text-mode section {
-            padding: 0.75rem;
+            padding: 0.5rem;
+        }
+        .cat-counter-btn {
+            max-height: var(--cat-btn-max);
+        }
+        .cat-count-num {
+            font-size: var(--cat-font-size);
+            line-height: 1.1;
+        }
+        .main-counter-stage {
+            width: 100%;
+            max-width: var(--main-circle-max);
+            aspect-ratio: 1 / 1;
+        }
+        .giant-count-num {
+            font-size: var(--giant-font-size);
+            line-height: 1.05;
+        }
+        .btn-active:active {
+            transform: scale(0.95);
+        }
+        .counter-btn {
+            position: relative;
+            border-radius: 9999px;
+            overflow: hidden;
+            box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(255, 255, 255, 0.2);
+            transition: transform 0.1s ease;
         }
         @keyframes pulse-ring {
-            0% { transform: scale(0.96); opacity: 0.7; }
-            50% { transform: scale(1.03); opacity: 0.3; }
-            100% { transform: scale(0.96); opacity: 0.7; }
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.03); opacity: 0.4; }
+            100% { transform: scale(0.95); opacity: 0.8; }
         }
         .pulse-effect {
             animation: pulse-ring 3s infinite ease-in-out;
         }
-        @keyframes fw-shake {
+        @keyframes screen-shake-light {
             0%, 100% { transform: translate(0, 0); }
             20% { transform: translate(-3px, 2px); }
             40% { transform: translate(3px, -2px); }
             60% { transform: translate(-2px, -2px); }
-            80% { transform: translate(2px, 3px); }
+            80% { transform: translate(2px, 2px); }
         }
-        .fw-shake-active {
-            animation: fw-shake 0.32s ease-in-out;
+        @keyframes screen-shake-heavy {
+            0%, 100% { transform: translate(0, 0); }
+            15% { transform: translate(-7px, 5px); }
+            30% { transform: translate(7px, -6px); }
+            45% { transform: translate(-6px, -4px); }
+            60% { transform: translate(6px, 5px); }
+            75% { transform: translate(-4px, 3px); }
+            90% { transform: translate(4px, -3px); }
         }
-        @keyframes banner-pop {
-            0% { transform: translate(-50%, -20px) scale(0.75); opacity: 0; }
-            18% { transform: translate(-50%, 0) scale(1.08); opacity: 1; }
-            82% { transform: translate(-50%, 0) scale(1); opacity: 1; }
-            100% { transform: translate(-50%, -12px) scale(0.95); opacity: 0; }
+        .shake-light { animation: screen-shake-light 0.45s ease-in-out 2; }
+        .shake-heavy { animation: screen-shake-heavy 0.55s ease-in-out 4; }
+        @keyframes fw-shake {
+            0%, 100% { transform: translate(0, 0); }
+            15% { transform: translate(-6px, 4px); }
+            30% { transform: translate(6px, -5px); }
+            45% { transform: translate(-5px, -3px); }
+            60% { transform: translate(5px, 4px); }
+            75% { transform: translate(-3px, 2px); }
+            90% { transform: translate(3px, -2px); }
         }
-        .fw-banner-anim {
-            animation: banner-pop 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        .fw-shake-active { animation: fw-shake 0.5s ease-in-out 2; }
+        @keyframes fw-banner-pop {
+            0% { opacity: 0; transform: translate(-50%, -18px) scale(0.82); }
+            18% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+            82% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -12px) scale(0.95); }
         }
+        .fw-banner-anim { animation: fw-banner-pop 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     </style>
 </head>
-<body id="appBody" class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white relative">
+<body class="bg-slate-950 text-slate-100 h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white" id="appBody">
 
-    <!-- 花火アニメーション用フルスクリーンCanvas -->
-    <canvas id="fireworksCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-40 hidden"></canvas>
-
-    <!-- 100匹達成祝いバナー -->
-    <div id="fireworksBanner" class="fixed top-16 left-1/2 transform -translate-x-1/2 z-40 pointer-events-none hidden">
-        <div id="fireworksBannerBox" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-black text-sm shadow-[0_0_25px_rgba(251,191,36,0.75)] border-2 border-white/80 whitespace-nowrap text-center">
-            🎆 100匹（1束）達成！ 🎆
-        </div>
+    <!-- 節目（10匹・100匹ごと）花火演出キャンバス -->
+    <canvas id="fireworkCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-40 hidden"></canvas>
+    <div id="flashOverlay" class="fixed inset-0 bg-white pointer-events-none z-40 opacity-0 transition-opacity duration-150"></div>
+    <div id="fireworksBanner" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
+        <div id="fireworksBannerBox" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-amber-300 to-emerald-400 text-slate-950 font-black text-sm shadow-xl border-2 border-white whitespace-nowrap text-center"></div>
     </div>
 
-    <!-- 画面ロック中のオーバーレイ -->
-    <div id="screenLockOverlay" class="fixed inset-0 bg-slate-950/90 z-50 flex flex-col items-center justify-center hidden backdrop-blur-sm p-6 text-center">
-        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-2xl max-w-xs w-full space-y-4">
-            <div class="text-4xl">🔒</div>
-            <h2 class="font-bold text-base text-slate-100">画面ロック中</h2>
-            <p class="text-xs text-slate-400">画面タッチは無効化されています（リモコン/キー操作は有効）。</p>
-            <button onclick="toggleScreenLock()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm shadow">
-                タップして解除
-            </button>
-        </div>
-    </div>
-
-    <!-- アプリ内スリープ（画面暗転・省電）オーバーレイ -->
-    <div id="appSleepOverlay" onclick="wakeUpApp()" class="fixed inset-0 bg-black z-50 flex flex-col items-center justify-center hidden p-6 text-center cursor-pointer">
-        <div class="text-slate-600 space-y-2">
-            <div class="text-3xl animate-pulse">🌙</div>
-            <p class="text-xs">タップして復帰</p>
-        </div>
-    </div>
-
-    <header class="bg-slate-900/90 border-b border-slate-800 px-3 py-2.5 sticky top-0 z-20 flex items-center justify-between gap-2 backdrop-blur-sm">
+    <!-- Header Bar -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 px-3 py-2 sticky top-0 z-20 flex items-center justify-between gap-1">
         <div class="flex items-center space-x-2 min-w-0">
-            <div id="wakeLockBadge" class="bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0">常時</div>
+            <div class="bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0">魚</div>
             <div class="min-w-0">
-                <h1 class="font-bold text-sm leading-tight tracking-wide truncate">タナゴ釣果カウンター</h1>
-                <p id="wakeLockStatus" class="text-[10px] text-emerald-400 truncate">スリープ防止: 有効</p>
+                <h1 class="font-bold text-sm leading-tight tracking-wide truncate">タナゴカウンター</h1>
+                <p class="text-[9px] text-slate-400 truncate">m4a Audio Edition</p>
             </div>
         </div>
+        
         <div class="flex items-center space-x-1 shrink-0">
-            <button onclick="toggleVoice()" id="voiceToggleBtn" class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">🔊音声:ON</button>
-            <button onclick="goToAppSleep()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-bold shadow whitespace-nowrap" title="画面を暗くして省電力">🌙スリープ</button>
-            <button onclick="toggleWakeLock()" id="wakeLockToggleBtn" class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap">💡常時点灯ON</button>
-            <button onclick="toggleScreenLock()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold shadow">🔒</button>
-            <button onclick="openRankingModal()" class="px-2 py-1.5 rounded-lg bg-amber-600 text-white text-[10px] font-bold shadow">🏆</button>
+            <button id="wakeLockToggleBtn" onclick="toggleWakeLock()" class="px-2 py-1 rounded-lg bg-emerald-600 text-white transition text-[10px] font-bold shadow whitespace-nowrap" title="常時消灯防止">消灯:ON</button>
+            <button id="voiceGenderBtn" onclick="toggleVoiceGender()" class="px-2 py-1 rounded-lg bg-pink-600/30 text-pink-300 border border-pink-500/50 transition text-[10px] font-bold whitespace-nowrap">声:女性</button>
+            <button id="voiceToggleBtn" onclick="toggleVoice()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition text-[10px] font-bold whitespace-nowrap">音声:ON</button>
+            <button id="vibrateToggleBtn" onclick="toggleVibration()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition text-[10px] font-bold whitespace-nowrap">振動:ON</button>
         </div>
     </header>
 
-    <main class="flex-grow max-w-md w-full mx-auto px-3.5 py-3 flex flex-col justify-between gap-3 relative z-10">
+    <!-- Main Container -->
+    <main class="flex-grow max-w-md w-full mx-auto px-3 py-2 flex flex-col justify-between gap-2 overflow-hidden">
 
-        <!-- 選手名選択・入力画面（初回のみ表示） -->
-        <section id="nameSetupSection" class="bg-slate-900/95 backdrop-blur-sm rounded-2xl p-5 border border-slate-800 shadow-xl my-auto hidden">
-            <div class="flex items-center space-x-2 mb-2">
-                <span class="text-xl">🎣</span>
-                <h2 class="font-bold text-base text-slate-100">参加選手名の設定</h2>
-            </div>
-            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
-                あなたの選手名を入力して開始してください（管理者・本部操作を行う場合は「管理者」または「本部」と入力）。
-            </p>
-            <form onsubmit="handleNameSubmit(event)" class="space-y-3">
-                <div>
-                    <label for="playerNameInput" class="block text-xs font-bold text-slate-300 mb-1">選手名</label>
-                    <input type="text" id="playerNameInput" placeholder="例: 山田太郎"
-                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+        <!-- Top Status Card -->
+        <section class="bg-slate-900 rounded-xl p-3 border border-slate-800 shadow-lg relative">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-2 gap-1.5">
+                <div class="flex items-center space-x-2 flex-grow min-w-0">
+                    <span class="text-emerald-400 text-xs shrink-0">📍</span>
+                    <input type="text" id="locationInput" placeholder="ポイント名・釣り場メモ..."
+                           oninput="saveStateToStorage()"
+                           class="bg-transparent text-xs font-medium focus:outline-none w-full min-w-0 text-slate-200 placeholder-slate-600 border-b border-transparent focus:border-emerald-500 transition">
                 </div>
-                <p id="nameErrorMsg" class="text-xs text-rose-400 font-bold hidden"></p>
-                <button type="submit"
-                        class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm shadow-lg">
-                    この名前で開始
-                </button>
-            </form>
+                <select id="speciesSelect" onchange="saveStateToStorage()" class="bg-slate-800 text-[11px] font-semibold rounded-lg px-2 py-1 border border-slate-700 text-emerald-300 focus:outline-none max-w-[140px] shrink-0">
+                    <option value="タイリクバラタナゴ">タイリクバラタナゴ</option>
+                    <option value="アカヒレタビラ">アカヒレタビラ</option>
+                    <option value="アブラボテ">アブラボテ</option>
+                    <option value="イチモンジタナゴ">イチモンジタナゴ</option>
+                    <option value="オオタナゴ">オオタナゴ</option>
+                    <option value="カゼトゲタナゴ">カゼトゲタナゴ</option>
+                    <option value="カネヒラ">カネヒラ</option>
+                    <option value="キタノアカヒレタビラ">キタノアカヒレタビラ</option>
+                    <option value="シロヒレタビラ">シロヒレタビラ</option>
+                    <option value="タナゴ(マタナゴ)">タナゴ(マタナゴ)</option>
+                    <option value="ニッポンバラタナゴ">ニッポンバラタナゴ</option>
+                    <option value="ミナミアカヒレタビラ">ミナミアカヒレタビラ</option>
+                    <option value="ヤリタナゴ">ヤリタナゴ</option>
+                    <option value="その他">その他</option>
+                    <option value="ワカサギ">ワカサギ</option>
+                    <option value="ハゼ">ハゼ</option>
+                    <option value="ヘラ鮒">ヘラ鮒</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-center">
+                <div class="bg-slate-950/60 rounded-lg p-2 border border-slate-800">
+                    <span class="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">経過時間</span>
+                    <span id="timerDisplay" class="font-mono text-sm font-bold text-slate-100">00:00:00</span>
+                    <div class="mt-0.5 flex justify-center space-x-1">
+                        <button id="startTimerBtn" onclick="toggleTimer()" class="text-[9px] bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-0.5 rounded font-bold">開始</button>
+                        <button onclick="resetTimer()" class="text-[9px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">RST</button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950/60 rounded-lg p-2 border border-slate-800 flex flex-col justify-center">
+                    <span class="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">時速 (経過時間基準)</span>
+                    <div class="flex items-baseline justify-center">
+                        <span id="catchRateDisplay" class="text-lg font-extrabold text-amber-400">0.0</span>
+                        <span class="text-[9px] text-slate-400 ml-0.5">匹/h</span>
+                    </div>
+                </div>
+            </div>
         </section>
 
-        <!-- メインカウント画面 -->
-        <div id="mainSection" class="flex flex-col justify-between flex-grow gap-3">
-            <section class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-3.5 border border-slate-800 shadow-lg flex flex-col gap-2.5">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <div class="min-w-0">
-                        <span class="text-[10px] text-slate-400 uppercase font-bold block">参加選手</span>
-                        <div class="flex items-center space-x-1.5 flex-wrap">
-                            <span id="assignedParticipantName" class="text-sm font-extrabold text-emerald-300 truncate">-</span>
-                        </div>
+        <!-- Main Tally Counter Display & Digital Buttons -->
+        <section class="flex flex-col items-center justify-center my-auto w-full">
+            
+            <div class="grid grid-cols-3 gap-2 w-full mb-3 px-1">
+                <button onclick="incrementCategory('male')" 
+                        class="btn-active counter-btn cat-counter-btn aspect-square bg-gradient-to-br from-blue-900 to-blue-950 border-3 border-blue-600/80 flex flex-col items-center justify-center p-1.5 text-cyan-300">
+                    <span class="text-[10px] font-black tracking-widest text-cyan-200">♂ MALE</span>
+                    <span id="maleCountBadge" class="cat-count-num font-mono font-black text-cyan-400 my-0.5 drop-shadow-[0_0_6px_rgba(34,211,238,0.6)]">000</span>
+                    <span class="text-[8px] font-bold text-cyan-300/80 tracking-wider">TAP TO COUNT</span>
+                </button>
+
+                <button onclick="incrementCategory('female')" 
+                        class="btn-active counter-btn cat-counter-btn aspect-square bg-gradient-to-br from-red-900 to-red-950 border-3 border-red-600/80 flex flex-col items-center justify-center p-1.5 text-rose-300">
+                    <span class="text-[10px] font-black tracking-widest text-rose-200">♀ FEMALE</span>
+                    <span id="femaleCountBadge" class="cat-count-num font-mono font-black text-rose-400 my-0.5 drop-shadow-[0_0_6px_rgba(251,113,133,0.6)]">000</span>
+                    <span class="text-[8px] font-bold text-rose-300/80 tracking-wider">TAP TO COUNT</span>
+                </button>
+
+                <button onclick="incrementCategory('other')" 
+                        class="btn-active counter-btn cat-counter-btn aspect-square bg-gradient-to-br from-emerald-900 to-emerald-950 border-3 border-emerald-600/80 flex flex-col items-center justify-center p-1.5 text-emerald-300">
+                    <span class="text-[10px] font-black tracking-widest text-emerald-200">♂&♀ OTHER</span>
+                    <span id="otherCountBadge" class="cat-count-num font-mono font-black text-emerald-400 my-0.5 drop-shadow-[0_0_6px_rgba(52,211,153,0.6)]">000</span>
+                    <span class="text-[8px] font-bold text-emerald-300/80 tracking-wider">TAP TO COUNT</span>
+                </button>
+            </div>
+
+            <div class="relative main-counter-stage my-0.5 flex items-center justify-center">
+                <div class="absolute inset-0 rounded-full bg-amber-500/10 border border-amber-500/20 pulse-effect pointer-events-none"></div>
+
+                <button id="mainCounterBtn" onclick="incrementAny()" 
+                        class="btn-active w-full h-full rounded-full bg-gradient-to-br from-amber-600 via-amber-700 to-yellow-900 text-slate-950 font-black shadow-xl border-3 border-amber-300/60 flex flex-col items-center justify-center relative active:brightness-110 select-none px-2">
+                    <span class="text-[9px] uppercase tracking-widest font-bold text-amber-200 mb-0.5">タナゴカウンター</span>
+                    <div class="text-[10px] font-bold text-amber-100 space-x-1 mb-0.5 bg-slate-950/40 px-2.5 py-0.5 rounded-full border border-amber-500/30 whitespace-nowrap">
+                        <span>♂:<span id="subMaleNum">0</span></span>
+                        <span>♀:<span id="subFemaleNum">0</span></span>
+                        <span>他:<span id="subOtherNum">0</span></span>
                     </div>
-                    <div class="flex items-center space-x-1 shrink-0">
-                        <button onclick="triggerBgImagePicker()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded-lg font-bold whitespace-nowrap">🖼 背景</button>
-                        <button id="clearBgBtn" onclick="clearBgImage()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-400 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">解除</button>
-                        <button onclick="resetPlayerName()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-lg font-bold whitespace-nowrap">名前変更</button>
-                    </div>
-                </div>
-                <input type="file" id="bgImageInput" accept="image/*" class="hidden" onchange="handleBgImageChange(event)">
+                    <span id="giantCountNumber" class="giant-count-num font-mono font-black tracking-tight text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]">000</span>
+                    <span class="mt-0.5 text-[9px] font-bold bg-slate-950/40 text-amber-200 px-2.5 py-0.5 rounded-full backdrop-blur-sm">
+                        TAP TO COUNT
+                    </span>
+                </button>
+            </div>
 
-                <!-- 非タッチ入力（リモコン・キー・音声認識）ステータス -->
-                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2 text-[11px]">
-                    <div class="min-w-0">
-                        <span class="text-slate-400 font-bold block text-[10px] truncate">非タッチ操作（Space / Enter / リモコン）</span>
-                        <span id="lastKeyStatus" class="font-mono text-emerald-300 truncate block">待機中（開催中のみカウント可）</span>
-                    </div>
-                    <button onclick="toggleSpeechRecognition()" id="speechRecBtn"
-                            class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold shrink-0 whitespace-nowrap">
-                        🎤 音声認識:OFF
-                    </button>
-                </div>
+            <div class="flex items-center justify-center space-x-2 mt-2 w-full">
+                <button onclick="decrementCounter()" 
+                        class="btn-active flex-1 max-w-[165px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2 px-2 rounded-xl text-xs font-bold shadow whitespace-nowrap">
+                    ➖ 直近を1減らす (-1)
+                </button>
+                <button onclick="confirmResetAll()" 
+                        class="btn-active flex-1 max-w-[150px] bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 py-2 px-2 rounded-xl text-xs font-bold shadow whitespace-nowrap">
+                    🗑️ リセット
+                </button>
+            </div>
 
-                <!-- 大会スケジュール・タイマー表示 -->
-                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2 space-y-1.5">
-                    <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <div class="flex items-center space-x-1.5">
-                            <span id="scheduleStateBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">待機中</span>
-                            <span id="scheduleRangeText" class="font-mono text-xs font-bold text-slate-200">--:-- 〜 --:--</span>
-                        </div>
-                        <span id="scheduleCountdownText" class="font-mono text-xs font-black text-amber-300">--:--</span>
-                    </div>
-                    <div id="adminScheduleControls" class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80 hidden">
-                        <div class="flex items-center space-x-1 flex-wrap gap-1">
-                            <button onclick="openScheduleModal()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2 py-1 rounded font-bold whitespace-nowrap">
-                                🕒 時刻設定
-                            </button>
-                            <button onclick="testNextFireworksTier()" class="text-[10px] bg-indigo-950 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-300 px-2 py-1 rounded font-bold whitespace-nowrap">
-                                🎆 花火テスト
-                            </button>
-                        </div>
-                        <div class="flex items-center space-x-1 flex-wrap gap-1">
-                            <button id="adminStartBtn" onclick="manualStartTournament()" class="btn-active bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow whitespace-nowrap">
-                                ▶ 大会開始
-                            </button>
-                            <button id="adminEndBtn" onclick="manualEndTournament()" class="btn-active bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow whitespace-nowrap">
-                                ⏹ 大会終了
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </section>
+        </section>
 
-            <!-- 中央の丸いカウントボタン（終了時は非表示） -->
-            <section id="counterSection" class="flex flex-col items-center justify-center my-auto w-full space-y-3">
-                <div class="relative counter-stage flex items-center justify-center">
-                    <div id="counterPulseRing" class="absolute inset-0 rounded-full bg-emerald-500/15 border border-emerald-400/30 pulse-effect pointer-events-none"></div>
-                    <button id="mainCircleBtn" onclick="incrementCount()"
-                            class="btn-active counter-circle w-full h-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 border-4 border-emerald-300/70 text-slate-950 flex flex-col items-center justify-center select-none active:brightness-110 px-2 text-center">
-                        <span id="counterSubLabel" class="text-[11px] font-black tracking-wider text-emerald-950/90 mb-0.5 truncate max-w-full">開始前です</span>
-                        <span id="activeTotalDisplay" class="counter-num font-mono font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]">0</span>
-                        <span class="text-[11px] font-extrabold text-emerald-100 mt-0.5 bg-slate-950/35 px-2.5 py-0.5 rounded-full">匹</span>
-                    </button>
-                </div>
+        <section class="grid grid-cols-2 gap-2 mt-1">
+            <button onclick="saveCurrentSession()" 
+                    class="btn-active bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs shadow-lg whitespace-nowrap">
+                💾 釣果ログに保存
+            </button>
+            <button onclick="openHistoryModal()" 
+                    class="btn-active bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs shadow whitespace-nowrap">
+                📖 履歴・記録一覧
+            </button>
+        </section>
 
-                <!-- マイナス調整ボタン -->
-                <div class="flex items-center justify-center w-full max-w-xs">
-                    <button id="decrementBtn" onclick="decrementCount()" class="btn-active w-full bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2 px-4 rounded-xl text-xs font-bold shadow">
-                        ➖ 1減らす (-1)
-                    </button>
-                </div>
-            </section>
+        <section class="bg-slate-900/95 border border-amber-700/50 rounded-xl p-2 flex items-center gap-1.5">
+            <button id="fireworkCycleBtn" onclick="cycleFireworkTest()" class="btn-active flex-1 bg-amber-700/80 hover:bg-amber-600 border border-amber-400/60 text-amber-100 font-bold py-1.5 px-3 rounded-lg text-[11px] shadow whitespace-nowrap">
+                🎆 花火テスト確認（次: 100匹 / 1束）
+            </button>
+            <button onclick="resetAndStopFireworks()" class="btn-active bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap">
+                停止・戻す
+            </button>
+        </section>
 
-            <!-- 終了時案内バナー（終了中のみ表示） -->
-            <section id="endedNoticeSection" class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-5 border border-rose-900/60 shadow-xl my-auto text-center space-y-2 hidden">
-                <div class="text-2xl">🏁</div>
-                <h2 class="font-bold text-sm text-rose-300">大会は終了しました</h2>
-                <p class="text-xs text-slate-400">次の大会開始までカウント操作は停止しています。下の「🏆 ランキング」から結果をご確認ください。</p>
-            </section>
-
-            <!-- アクションボタンエリア -->
-            <section class="space-y-2">
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button onclick="openRankingModal()" class="btn-active bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs shadow-lg flex items-center justify-center space-x-1 whitespace-nowrap"><span>🏆 ランキング</span></button>
-                    <button onclick="syncWithCloud()" class="btn-active bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-emerald-400 font-bold py-2.5 px-3 rounded-xl text-xs shadow flex items-center justify-center space-x-1 whitespace-nowrap"><span>🔄 最新に同期</span></button>
-                </div>
-                <!-- 管理者用初期化ボタン（管理者・本部でのみ表示） -->
-                <button id="adminClearBtn" onclick="clearCloudSpreadsheet()" class="w-full btn-active bg-rose-950/70 hover:bg-rose-900/70 border border-rose-900/60 text-rose-300 font-bold py-2.5 px-3 rounded-xl text-xs shadow hidden flex items-center justify-center space-x-1"><span>🗑️ スプレッドシート全データ初期化</span></button>
-            </section>
-        </div>
     </main>
 
-    <!-- 大会開始・終了時刻設定モーダル -->
-    <div id="scheduleModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xs p-5 shadow-2xl space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h2 class="font-bold text-slate-100 text-sm">🕒 大会開始・終了時刻設定</h2>
-                <button onclick="closeScheduleModal()" class="text-slate-400 hover:text-white text-base px-1">✕</button>
-            </div>
-            <div class="space-y-3 text-xs">
-                <div>
-                    <label for="startTimeInput" class="block text-slate-400 font-bold mb-1">大会開始時刻</label>
-                    <input type="time" id="startTimeInput" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                </div>
-                <div>
-                    <label for="endTimeInput" class="block text-slate-400 font-bold mb-1">大会終了時刻</label>
-                    <input type="time" id="endTimeInput" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                </div>
-                <p class="text-[11px] text-slate-400">開始時刻前および終了時刻後はカウント操作が停止します。</p>
-            </div>
-            <div class="grid grid-cols-2 gap-2 pt-1">
-                <button onclick="clearScheduleTimes()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs">クリア</button>
-                <button onclick="saveScheduleTimes()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs shadow">保存</button>
-            </div>
+    <footer class="bg-slate-900 border-t border-slate-800 py-1.5 px-4 text-center">
+        <div class="max-w-md mx-auto text-[10px] text-slate-500">
+            タナゴ専用仕様 Final Ver (日次1件・上書き同期版)
         </div>
-    </div>
+    </footer>
 
-    <!-- ランキング速報モーダル -->
-    <div id="rankingModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div id="historyModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/50 gap-2">
-                <div class="min-w-0">
-                    <h2 class="font-bold text-slate-100 text-sm truncate">🏆 リアルタイム釣果ランキング</h2>
-                    <p id="rankingVoiceStatus" class="text-[10px] text-emerald-400 hidden">上位3位を音声案内（今すぐボタンで再生）</p>
-                </div>
-                <div class="flex items-center space-x-1 shrink-0">
-                    <button id="rankingSpeakNowBtn" onclick="speakRankingNow(true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold hidden">🔊 今すぐ</button>
-                    <button onclick="closeRankingModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
-                </div>
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/50">
+                <h2 class="font-bold text-slate-100 text-sm">釣果履歴（1日1件） & 時間帯別記録</h2>
+                <button onclick="closeHistoryModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
             </div>
-            <div id="rankingList" class="p-4 overflow-y-auto space-y-2.5 flex-grow"></div>
-            <div class="p-4 border-t border-slate-800 bg-slate-950/50 flex justify-between items-center">
-                <button onclick="refreshRankingNow()" class="text-xs font-semibold text-emerald-400">🔄 最新に更新</button>
-                <button onclick="closeRankingModal()" class="bg-slate-800 text-slate-200 px-4 py-1.5 rounded-lg text-xs font-bold">閉じる</button>
+            <div id="historyList" class="p-4 overflow-y-auto space-y-3 flex-grow"></div>
+            <div class="p-4 border-t border-slate-800 bg-slate-950/50 flex justify-between items-center gap-2">
+                <div class="flex items-center space-x-3">
+                    <button onclick="exportLogsCSV()" class="text-xs font-semibold text-emerald-400">CSV書き出し</button>
+                    <button onclick="clearAllLogs()" class="text-xs font-semibold text-rose-400">全件削除</button>
+                </div>
+                <button onclick="closeHistoryModal()" class="bg-slate-800 text-slate-200 px-4 py-1.5 rounded-lg text-xs font-bold">閉じる</button>
             </div>
         </div>
     </div>
 
-    <div id="toast" class="fixed bottom-16 left-1/2 transform -translate-x-1/2 bg-slate-900 text-emerald-400 border border-slate-800 px-4 py-2 rounded-full text-xs font-bold shadow-xl transition-opacity duration-300 opacity-0 pointer-events-none z-50">
+    <div id="toast" class="fixed bottom-12 left-1/2 transform -translate-x-1/2 bg-slate-900 text-emerald-400 border border-slate-800 px-4 py-1.5 rounded-full text-xs font-bold shadow-xl transition-opacity duration-300 opacity-0 pointer-events-none z-50">
         <span id="toastMsg">通知</span>
     </div>
 
     <script>
-        const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzyMvVk1TR5IN-Z8-2BbwR7ZR9L70ObgQGZLQKL-TYQ9vCvYS1nLV4ujUm6Ifg_hLSNWg/exec";
-        const LOCAL_PARTICIPANTS_KEY = 'tanago_local_participants_v1';
-        const LOCAL_UPDATED_AT_KEY = 'tanago_local_updated_at_v1';
-        const LOCAL_CLEARED_AT_KEY = 'tanago_local_cleared_at_v1';
-        const LOCAL_SCHEDULE_KEY = 'tanago_local_schedule_v1';
-        const LOCAL_RESET_SESSION_KEY = 'tanago_reset_session_v1';
-        const LOCAL_ENDED_LOCK_KEY = 'tanago_ended_lock_v1';
+        let counts = { male: 0, female: 0, other: 0, any: 0 };
+        let hourlyCounts = {};
+        let actionHistory = [];
+        let timerInterval = null, secondsElapsed = 0, isTimerRunning = false;
+        let lastTickTimestamp = null;
+        let firstActionRealTime = null;
+        let pauseStartTimestamp = null;
+        let totalPauseDurationMs = 0;
+        let voiceEnabled = true, vibrationEnabled = true, wakeLockEnabled = true;
+        let voiceGender = 'female';
+        let wakeLock = null;
+        let hasAlerted2Hours = false;
+        let lastCelebratedHundred = 0;
 
-        let isSpeakingRanking = false;
-        let speechUnlocked = false;
-        const RANKING_VOICE_TOP_N = 3;
+        const NORMAL_VOLUME = 0.6;
+        const HIGHLIGHT_VOLUME = 1.0;
+        const AUDIO_POOL_SIZE = 4;
 
-        // 残り5分前・1分前・カウントダウン用状態
-        let announced5MinSessionKey = "";
-        let announced1MinSessionKey = "";
-        let lastCountdownSecSpoken = 999;
-        const speechQueue = [];
-        let isDrainingSpeechQueue = false;
+        async function clearStartupCaches() {
+            try {
+                if ('caches' in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map((key) => caches.delete(key)));
+                }
+                if ('serviceWorker' in navigator) {
+                    const registrations = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(registrations.map((reg) => reg.unregister()));
+                }
+            } catch (e) {
+                console.warn('起動時キャッシュクリアをスキップ:', e);
+            }
+        }
+
+        function applyFontScaleGuard() {
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;font-size:1rem;line-height:1;';
+            probe.textContent = 'M';
+            document.body.appendChild(probe);
+            const computedRemPx = parseFloat(window.getComputedStyle(probe).fontSize) || 16;
+            document.body.removeChild(probe);
+
+            const scale = Math.max(1, Math.min(2.2, computedRemPx / 16));
+            document.documentElement.style.setProperty('--font-scale', scale.toFixed(3));
+
+            if (scale > 1.12) {
+                document.body.classList.add('large-text-mode');
+            } else {
+                document.body.classList.remove('large-text-mode');
+            }
+        }
+
+        function isMilestoneCount(totalCount) {
+            if (!Number.isFinite(totalCount) || totalCount <= 0) return false;
+            return totalCount === 10 || totalCount % 100 === 0;
+        }
 
         // ============================================================
         // 100匹単位の段階的グレードアップ花火エンジン
         // ============================================================
-        const fwCanvas = document.getElementById('fireworksCanvas');
+        const fwCanvas = document.getElementById('fireworkCanvas');
         const fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
         let fwRockets = [];
         let fwParticles = [];
@@ -352,11 +374,11 @@
         window.addEventListener('resize', resizeFireworksCanvas);
 
         function getFireworksConfig(sokuTier) {
-            // sokuTier: 1 (100匹), 2 (200匹), 3 (300匹), 4 (400匹), 5+ (500匹以上)
             const tier = Math.max(1, Math.min(8, Math.floor(sokuTier)));
             if (tier === 1) {
                 return {
                     tier,
+                    label: '100匹達成（1束）5発ベーシック',
                     rockets: 5,
                     intervalMs: 260,
                     particlesPerBurst: 55,
@@ -376,6 +398,7 @@
             if (tier === 2) {
                 return {
                     tier,
+                    label: '200匹達成（2束）9発・大玉＆二重輪（菊花火風）',
                     rockets: 9,
                     intervalMs: 210,
                     particlesPerBurst: 80,
@@ -396,6 +419,7 @@
             if (tier === 3) {
                 return {
                     tier,
+                    label: '300匹達成（3束）14発・スターマイン＆閃光＆軽振動',
                     rockets: 14,
                     intervalMs: 165,
                     particlesPerBurst: 105,
@@ -416,6 +440,7 @@
             if (tier === 4) {
                 return {
                     tier,
+                    label: '400匹達成（4束）20発・レインボー＆大輪二重炸裂＆連打',
                     rockets: 20,
                     intervalMs: 130,
                     particlesPerBurst: 130,
@@ -433,10 +458,10 @@
                     bannerClass: 'from-fuchsia-500 via-amber-400 to-cyan-400 text-slate-950'
                 };
             }
-            // 500匹以上（5束〜）：超豪華グランドフィナーレ
             const extra = (tier - 5) * 4;
             return {
                 tier,
+                label: `500匹以上（${tier}束）${28 + extra}発・グランドフィナーレ`,
                 rockets: 28 + extra,
                 intervalMs: 100,
                 particlesPerBurst: 160,
@@ -478,534 +503,232 @@
             banner.classList.add('fw-banner-anim');
         }
 
-        function spawnRocket(cfg, isFinaleSalvo = false) {
+        function stopFireworks() {
+            fwLaunchTimers.forEach(id => clearTimeout(id));
+            fwLaunchTimers = [];
+            if (fwAnimFrameId) {
+                cancelAnimationFrame(fwAnimFrameId);
+                fwAnimFrameId = null;
+            }
+            fwRockets = [];
+            fwParticles = [];
+            fwFlashAlpha = 0;
+            const flashEl = document.getElementById('flashOverlay');
+            if (flashEl) flashEl.style.opacity = '0';
+            const banner = document.getElementById('fireworksBanner');
+            if (banner) banner.classList.add('hidden');
+            if (fwCanvas && fwCtx) {
+                fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+                fwCanvas.classList.add('hidden');
+            }
+        }
+
+        function spawnFwRocket(cfg, isCrown = false) {
             if (!fwCanvas) return;
             const w = fwCanvas.width;
             const h = fwCanvas.height;
-            const startX = w * (0.15 + Math.random() * 0.7);
-            const targetX = startX + (Math.random() - 0.5) * (w * 0.25);
-            const targetY = h * (0.14 + Math.random() * 0.34);
             const palette = cfg.palettes[Math.floor(Math.random() * cfg.palettes.length)];
-            const mainColor = palette[0];
-
             fwRockets.push({
-                x: startX,
+                x: (0.14 + Math.random() * 0.72) * w,
                 y: h + 10,
-                targetX,
-                targetY,
-                vx: (targetX - startX) / 28,
-                vy: (targetY - (h + 10)) / 28,
-                life: 0,
-                maxLife: 26 + Math.floor(Math.random() * 8),
-                color: mainColor,
+                targetY: (isCrown ? 0.26 : (0.15 + Math.random() * 0.34)) * h,
+                vy: -(isCrown ? 11.4 : (7.8 + Math.random() * 3.8)),
+                color: isCrown ? '#fde047' : palette[0],
                 palette,
-                trail: [],
-                isFinaleSalvo
+                cfg,
+                isCrown,
+                history: []
             });
         }
 
-        function explodeRocket(rocket, cfg) {
-            const scale = cfg.burstRadiusScale * (rocket.isFinaleSalvo ? 1.2 : 1.0);
-            const count = Math.floor(cfg.particlesPerBurst * (rocket.isFinaleSalvo ? 1.25 : 1.0));
-            const isDouble = Math.random() < cfg.doubleRingRatio;
-            const hasSparkle = cfg.tier >= 2;
+        function explodeFwRocket(r) {
+            const cfg = r.cfg;
+            fwFlashAlpha = Math.max(fwFlashAlpha, cfg.flashIntensity * (r.isCrown ? 1.35 : 0.75));
+            const flashEl = document.getElementById('flashOverlay');
+            if (flashEl) flashEl.style.opacity = String(Math.min(0.9, fwFlashAlpha));
 
-            fwFlashAlpha = Math.max(fwFlashAlpha, cfg.flashIntensity * (rocket.isFinaleSalvo ? 1.3 : 1.0));
-            if (cfg.shake && (rocket.isFinaleSalvo || Math.random() < 0.35)) {
-                triggerBodyShake();
-            }
-
-            // 外輪パーティクル
+            const count = r.isCrown ? 120 : cfg.particlesPerBurst;
+            const scale = r.isCrown ? 1.9 : cfg.burstRadiusScale;
             for (let i = 0; i < count; i++) {
-                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.08;
-                const speed = (2.6 + Math.random() * 3.8) * scale;
-                const color = rocket.palette[Math.floor(Math.random() * rocket.palette.length)];
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.12;
+                const speed = (1.6 + Math.random() * 4.6) * scale;
+                const color = r.palette[i % r.palette.length];
                 fwParticles.push({
-                    x: rocket.x,
-                    y: rocket.y,
+                    x: r.x,
+                    y: r.y,
                     vx: Math.cos(angle) * speed,
                     vy: Math.sin(angle) * speed,
                     alpha: 1,
-                    decay: 0.011 + Math.random() * 0.009,
-                    size: (1.8 + Math.random() * 1.8) * (cfg.tier >= 4 ? 1.2 : 1.0),
+                    decay: r.isCrown ? (0.008 + Math.random() * 0.006) : (0.012 + Math.random() * 0.012),
+                    size: r.isCrown ? 3.4 : (2.1 + scale * 0.55),
                     color,
-                    gravity: 0.045,
-                    drag: 0.965,
-                    twinkle: hasSparkle && Math.random() < 0.55,
                     trail: []
                 });
             }
 
-            // 二重輪（芯入り菊花火）
-            if (isDouble) {
-                const innerCount = Math.floor(count * 0.55);
-                const innerColor = rocket.palette[(rocket.palette.length - 1)] || '#ffffff';
-                for (let i = 0; i < innerCount; i++) {
-                    const angle = (Math.PI * 2 * i) / innerCount;
-                    const speed = (1.4 + Math.random() * 1.5) * scale;
+            if (!r.isCrown && Math.random() < cfg.doubleRingRatio) {
+                const ringCount = Math.round(cfg.particlesPerBurst * 0.55);
+                for (let i = 0; i < ringCount; i++) {
+                    const angle = (Math.PI * 2 * i) / ringCount;
+                    const speed = 5.4 * scale;
                     fwParticles.push({
-                        x: rocket.x,
-                        y: rocket.y,
+                        x: r.x,
+                        y: r.y,
                         vx: Math.cos(angle) * speed,
                         vy: Math.sin(angle) * speed,
                         alpha: 1,
-                        decay: 0.014 + Math.random() * 0.008,
-                        size: 2.0,
-                        color: innerColor,
-                        gravity: 0.035,
-                        drag: 0.96,
-                        twinkle: true,
-                        trail: []
-                    });
-                }
-            }
-
-            // 300匹以上：中心に高輝度フラッシュコア追加
-            if (cfg.tier >= 3) {
-                for (let i = 0; i < 18; i++) {
-                    const angle = Math.random() * Math.PI * 2;
-                    const speed = Math.random() * 1.8;
-                    fwParticles.push({
-                        x: rocket.x,
-                        y: rocket.y,
-                        vx: Math.cos(angle) * speed,
-                        vy: Math.sin(angle) * speed,
-                        alpha: 1,
-                        decay: 0.03,
-                        size: 3.2,
-                        color: '#ffffff',
-                        gravity: 0.01,
-                        drag: 0.92,
-                        twinkle: false,
+                        decay: 0.016,
+                        size: 2.4,
+                        color: '#fef08a',
                         trail: []
                     });
                 }
             }
         }
 
-        function startFireworksLoop(cfg) {
+        function launchTieredFireworks(totalCount) {
+            stopFireworks();
+            resizeFireworksCanvas();
             if (!fwCanvas || !fwCtx) return;
-            if (fwAnimFrameId !== null) return;
+            fwCanvas.classList.remove('hidden');
 
-            const step = () => {
-                fwCtx.globalCompositeOperation = 'destination-out';
-                fwCtx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-                fwCtx.fillRect(0, 0, fwCanvas.width, fwCanvas.height);
+            const sokuTier = Math.max(1, Math.floor(totalCount / 100));
+            const cfg = getFireworksConfig(sokuTier);
+            fwTestTier = cfg.tier;
 
+            showFireworksBanner(totalCount, sokuTier, cfg);
+            if (cfg.shake) triggerBodyShake();
+
+            const crownCount = cfg.tier >= 5 ? 3 : 0;
+            const regularCount = Math.max(1, cfg.rockets - crownCount);
+            for (let i = 0; i < regularCount; i++) {
+                fwLaunchTimers.push(setTimeout(() => spawnFwRocket(cfg, false), i * cfg.intervalMs));
+            }
+            if (crownCount > 0) {
+                const crownStart = regularCount * cfg.intervalMs + 220;
+                for (let c = 0; c < crownCount; c++) {
+                    fwLaunchTimers.push(setTimeout(() => {
+                        spawnFwRocket(cfg, true);
+                        if (cfg.shake) triggerBodyShake();
+                    }, crownStart + c * 260));
+                }
+            }
+
+            const startedAt = performance.now();
+            const maxMs = cfg.rockets * cfg.intervalMs + 3400;
+
+            function loop(now) {
+                fwCtx.globalCompositeOperation = 'source-over';
+                fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
                 fwCtx.globalCompositeOperation = 'lighter';
 
-                // 炸裂時の空全体の閃光
-                if (fwFlashAlpha > 0.005) {
-                    fwCtx.fillStyle = `rgba(255, 248, 220, ${fwFlashAlpha.toFixed(3)})`;
-                    fwCtx.fillRect(0, 0, fwCanvas.width, fwCanvas.height);
-                    fwFlashAlpha *= 0.84;
+                if (fwFlashAlpha > 0) {
+                    fwFlashAlpha = Math.max(0, fwFlashAlpha - 0.035);
+                    const flashEl = document.getElementById('flashOverlay');
+                    if (flashEl) flashEl.style.opacity = String(fwFlashAlpha);
                 }
 
-                // 打ち上げ玉の更新・描画
                 for (let i = fwRockets.length - 1; i >= 0; i--) {
                     const r = fwRockets[i];
-                    r.trail.push({ x: r.x, y: r.y });
-                    if (r.trail.length > cfg.trailLength) r.trail.shift();
-
-                    r.x += r.vx;
+                    r.history.push({ x: r.x, y: r.y });
+                    if (r.history.length > cfg.trailLength) r.history.shift();
                     r.y += r.vy;
                     r.vy *= 0.985;
-                    r.life++;
 
-                    // 尾の描画
-                    for (let t = 0; t < r.trail.length; t++) {
-                        const pt = r.trail[t];
-                        const ratio = (t + 1) / r.trail.length;
-                        fwCtx.beginPath();
-                        fwCtx.arc(pt.x, pt.y, 2.2 * ratio, 0, Math.PI * 2);
-                        fwCtx.fillStyle = r.color;
-                        fwCtx.globalAlpha = ratio * 0.75;
-                        fwCtx.fill();
-                    }
-                    fwCtx.globalAlpha = 1;
+                    fwCtx.strokeStyle = r.color;
+                    fwCtx.lineWidth = 2.2;
+                    fwCtx.beginPath();
+                    r.history.forEach((p, idx) => {
+                        if (idx === 0) fwCtx.moveTo(p.x, p.y);
+                        else fwCtx.lineTo(p.x, p.y);
+                    });
+                    fwCtx.stroke();
 
-                    if (r.life >= r.maxLife || r.y <= r.targetY) {
-                        explodeRocket(r, cfg);
+                    if (r.y <= r.targetY || r.vy >= -1.2) {
+                        explodeFwRocket(r);
                         fwRockets.splice(i, 1);
                     }
                 }
 
-                // 炸裂火花パーティクルの更新・描画
                 for (let i = fwParticles.length - 1; i >= 0; i--) {
-                    const p = fwParticles[i];
-                    p.trail.push({ x: p.x, y: p.y });
-                    if (p.trail.length > 4) p.trail.shift();
+                    const pt = fwParticles[i];
+                    pt.trail.push({ x: pt.x, y: pt.y });
+                    if (pt.trail.length > Math.max(3, Math.floor(cfg.trailLength * 0.6))) pt.trail.shift();
 
-                    p.vx *= p.drag;
-                    p.vy = p.vy * p.drag + p.gravity;
-                    p.x += p.vx;
-                    p.y += p.vy;
-                    p.alpha -= p.decay;
+                    pt.x += pt.vx;
+                    pt.y += pt.vy;
+                    pt.vx *= 0.972;
+                    pt.vy = pt.vy * 0.972 + 0.095;
+                    pt.alpha -= pt.decay;
 
-                    if (p.alpha <= 0) {
+                    if (pt.alpha <= 0) {
                         fwParticles.splice(i, 1);
                         continue;
                     }
 
-                    const flicker = p.twinkle ? (0.55 + Math.random() * 0.45) : 1;
-                    fwCtx.globalAlpha = Math.max(0, p.alpha * flicker);
-
-                    if (p.trail.length > 1) {
-                        fwCtx.beginPath();
-                        fwCtx.moveTo(p.trail[0].x, p.trail[0].y);
-                        fwCtx.lineTo(p.x, p.y);
-                        fwCtx.strokeStyle = p.color;
-                        fwCtx.lineWidth = p.size * 0.85;
-                        fwCtx.stroke();
-                    }
-
+                    fwCtx.globalAlpha = Math.max(0, pt.alpha);
+                    fwCtx.strokeStyle = pt.color;
+                    fwCtx.lineWidth = Math.max(1.2, pt.size * 0.7);
                     fwCtx.beginPath();
-                    fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-                    fwCtx.fillStyle = p.color;
+                    pt.trail.forEach((p, idx) => {
+                        if (idx === 0) fwCtx.moveTo(p.x, p.y);
+                        else fwCtx.lineTo(p.x, p.y);
+                    });
+                    fwCtx.stroke();
+
+                    fwCtx.fillStyle = pt.color;
+                    fwCtx.beginPath();
+                    fwCtx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
                     fwCtx.fill();
                 }
+
                 fwCtx.globalAlpha = 1;
 
-                if (fwRockets.length === 0 && fwParticles.length === 0 && fwLaunchTimers.length === 0) {
-                    fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
-                    fwCanvas.classList.add('hidden');
-                    fwAnimFrameId = null;
-                    return;
-                }
-
-                fwAnimFrameId = requestAnimationFrame(step);
-            };
-
-            fwAnimFrameId = requestAnimationFrame(step);
-        }
-
-        function launchFireworksForCount(totalCount) {
-            if (!fwCanvas || !fwCtx) return;
-            if (totalCount < 100 || totalCount % 100 !== 0) return;
-
-            const sokuTier = Math.floor(totalCount / 100);
-            const cfg = getFireworksConfig(sokuTier);
-
-            resizeFireworksCanvas();
-            fwCanvas.classList.remove('hidden');
-            showFireworksBanner(totalCount, sokuTier, cfg);
-
-            // 既存タイマーのクリア（連続達成時は重ねて追加打ち上げ）
-            fwLaunchTimers.forEach(id => clearTimeout(id));
-            fwLaunchTimers = [];
-
-            // 通常打ち上げシーケンス
-            for (let i = 0; i < cfg.rockets; i++) {
-                const tid = setTimeout(() => {
-                    fwLaunchTimers = fwLaunchTimers.filter(x => x !== tid);
-                    spawnRocket(cfg, false);
-                    startFireworksLoop(cfg);
-                }, i * cfg.intervalMs);
-                fwLaunchTimers.push(tid);
-            }
-
-            // 300匹以上：フィナーレ一斉打ち上げ（スターマイン締め）を追加
-            if (cfg.tier >= 3) {
-                const salvoCount = cfg.tier === 3 ? 3 : cfg.tier === 4 ? 5 : 7;
-                const finaleDelay = cfg.rockets * cfg.intervalMs + 220;
-                for (let s = 0; s < salvoCount; s++) {
-                    const tid = setTimeout(() => {
-                        fwLaunchTimers = fwLaunchTimers.filter(x => x !== tid);
-                        spawnRocket(cfg, true);
-                        startFireworksLoop(cfg);
-                    }, finaleDelay + s * 65);
-                    fwLaunchTimers.push(tid);
-                }
-            }
-
-            startFireworksLoop(cfg);
-        }
-
-        function testNextFireworksTier() {
-            const testCount = fwTestTier * 100;
-            launchFireworksForCount(testCount);
-            speakTanagoForTotal(testCount);
-            showToast(`🎆 ${testCount}匹（${fwTestTier}束）花火テスト打ち上げ`);
-            fwTestTier = fwTestTier >= 5 ? 1 : fwTestTier + 1;
-        }
-        // ============================================================
-
-        function getActiveScheduleSessionKey(now = new Date()) {
-            return currentSessionKey || `${getTodayKey(now)}-${scheduleStartTime || 'none'}-${scheduleEndTime || 'none'}`;
-        }
-
-        function resetCountdownAlertsForNewSession() {
-            announced5MinSessionKey = "";
-            announced1MinSessionKey = "";
-            lastCountdownSecSpoken = 999;
-        }
-
-        function drainSpeechQueue() {
-            if (isDrainingSpeechQueue) return;
-            if (!voiceEnabled || !('speechSynthesis' in window)) {
-                speechQueue.length = 0;
-                isSpeakingRanking = false;
-                return;
-            }
-            const item = speechQueue.shift();
-            if (!item) {
-                isSpeakingRanking = false;
-                return;
-            }
-
-            isDrainingSpeechQueue = true;
-            isSpeakingRanking = item.isRanking;
-
-            try {
-                const utterance = new SpeechSynthesisUtterance(item.text);
-                utterance.lang = 'ja-JP';
-                utterance.rate = item.rate || 1.05;
-                utterance.pitch = item.pitch || 1.15;
-                utterance.volume = item.volume ?? HIGHLIGHT_VOLUME;
-
-                const voices = window.speechSynthesis.getVoices() || [];
-                const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
-                if (jaVoice) utterance.voice = jaVoice;
-
-                let settled = false;
-                const finish = () => {
-                    if (settled) return;
-                    settled = true;
-                    isDrainingSpeechQueue = false;
-                    drainSpeechQueue();
-                };
-
-                const safetyTimer = setTimeout(finish, Math.max(2500, item.text.length * 260));
-                utterance.onend = () => {
-                    clearTimeout(safetyTimer);
-                    finish();
-                };
-                utterance.onerror = () => {
-                    clearTimeout(safetyTimer);
-                    finish();
-                };
-
-                window.speechSynthesis.resume();
-                window.speechSynthesis.speak(utterance);
-                speechUnlocked = true;
-            } catch (e) {
-                isDrainingSpeechQueue = false;
-                isSpeakingRanking = false;
-                drainSpeechQueue();
-            }
-        }
-
-        function enqueueSpeech(text, options = {}) {
-            if (!voiceEnabled && !options.forceEvenIfOff) return;
-            if (!('speechSynthesis' in window)) return;
-            if (!text) return;
-
-            if (options.replaceQueue) {
-                speechQueue.length = 0;
-                try {
-                    window.speechSynthesis.cancel();
-                } catch (e) {}
-                isDrainingSpeechQueue = false;
-            }
-
-            speechQueue.push({
-                text,
-                rate: options.rate || 1.05,
-                pitch: options.pitch || 1.15,
-                volume: options.volume ?? HIGHLIGHT_VOLUME,
-                isRanking: Boolean(options.isRanking)
-            });
-            drainSpeechQueue();
-        }
-
-        function applyFontScaleGuard() {
-            const probe = document.createElement('div');
-            probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;font-size:1rem;line-height:1;';
-            probe.textContent = 'M';
-            document.body.appendChild(probe);
-            const computedRemPx = parseFloat(window.getComputedStyle(probe).fontSize) || 16;
-            document.body.removeChild(probe);
-
-            const scale = Math.max(1, Math.min(2.2, computedRemPx / 16));
-            document.documentElement.style.setProperty('--font-scale', scale.toFixed(3));
-
-            if (scale > 1.12) {
-                document.body.classList.add('large-text-mode');
-            } else {
-                document.body.classList.remove('large-text-mode');
-            }
-        }
-
-        function normalizeCounts(rawCounts) {
-            if (!rawCounts || typeof rawCounts !== 'object') {
-                return { male: 0, female: 0, unknown: 0 };
-            }
-            return {
-                male: Number(rawCounts.male) || 0,
-                female: Number(rawCounts.female) || 0,
-                unknown: Number(rawCounts.unknown) || 0
-            };
-        }
-
-        function normalizeParticipantEntry(item) {
-            if (!item || typeof item !== 'object') return null;
-            const name = String(item.name || item.playerName || item.participant || '').trim();
-            if (!name) return null;
-
-            if (item.counts && typeof item.counts === 'object') {
-                return {
-                    name,
-                    counts: normalizeCounts(item.counts)
-                };
-            }
-
-            const directTotal = Number(item.total ?? item.count ?? item.score ?? 0);
-            return {
-                name,
-                counts: {
-                    male: Number(item.male) || 0,
-                    female: Number(item.female) || 0,
-                    unknown: (Number(item.male) || 0) + (Number(item.female) || 0) > 0
-                        ? (Number(item.unknown) || 0)
-                        : (Number.isFinite(directTotal) ? Math.max(0, directTotal) : 0)
-                }
-            };
-        }
-
-        function loadLocalParticipants() {
-            try {
-                const raw = localStorage.getItem(LOCAL_PARTICIPANTS_KEY);
-                if (!raw) return [];
-                const parsed = JSON.parse(raw);
-                if (!Array.isArray(parsed)) return [];
-                return parsed.map(normalizeParticipantEntry).filter(Boolean);
-            } catch (e) {
-                return [];
-            }
-        }
-
-        function saveLocalParticipants(list) {
-            try {
-                const normalized = (Array.isArray(list) ? list : [])
-                    .map(normalizeParticipantEntry)
-                    .filter(Boolean);
-                localStorage.setItem(LOCAL_PARTICIPANTS_KEY, JSON.stringify(normalized));
-                localStorage.setItem(LOCAL_UPDATED_AT_KEY, String(Date.now()));
-            } catch (e) {
-                console.warn('ローカル保存に失敗:', e);
-            }
-        }
-
-        function normalizeScheduleData(raw) {
-            if (!raw || typeof raw !== 'object') return null;
-            const startTime = typeof raw.startTime === 'string' && /^\d{2}:\d{2}$/.test(raw.startTime)
-                ? raw.startTime
-                : (typeof raw.scheduleStartTime === 'string' && /^\d{2}:\d{2}$/.test(raw.scheduleStartTime) ? raw.scheduleStartTime : "");
-            const endTime = typeof raw.endTime === 'string' && /^\d{2}:\d{2}$/.test(raw.endTime)
-                ? raw.endTime
-                : (typeof raw.scheduleEndTime === 'string' && /^\d{2}:\d{2}$/.test(raw.scheduleEndTime) ? raw.scheduleEndTime : "");
-            const validPhases = ["idle", "running", "ended"];
-            const rawPhase = raw.phase || raw.tournamentPhase || "idle";
-            const phase = validPhases.includes(rawPhase) ? rawPhase : "idle";
-            const updatedAt = Number(raw.updatedAt) || 0;
-            const dayKey = typeof raw.dayKey === 'string' ? raw.dayKey : getTodayKey();
-            const sessionKey = typeof raw.sessionKey === 'string' ? raw.sessionKey : "";
-            return { startTime, endTime, phase, updatedAt, dayKey, sessionKey };
-        }
-
-        function loadLocalSchedule() {
-            try {
-                const rawStr = localStorage.getItem(LOCAL_SCHEDULE_KEY);
-                if (rawStr) {
-                    const norm = normalizeScheduleData(JSON.parse(rawStr));
-                    if (norm) return norm;
-                }
-            } catch (e) {}
-            const legacyStart = localStorage.getItem('tanago_schedule_start') || "";
-            const legacyEnd = localStorage.getItem('tanago_schedule_end') || "";
-            if (legacyStart || legacyEnd) {
-                return {
-                    startTime: /^\d{2}:\d{2}$/.test(legacyStart) ? legacyStart : "",
-                    endTime: /^\d{2}:\d{2}$/.test(legacyEnd) ? legacyEnd : "",
-                    phase: "idle",
-                    updatedAt: 0,
-                    dayKey: getTodayKey(),
-                    sessionKey: ""
-                };
-            }
-            return { startTime: "", endTime: "", phase: "idle", updatedAt: 0, dayKey: getTodayKey(), sessionKey: "" };
-        }
-
-        function saveLocalSchedule(sched) {
-            const norm = normalizeScheduleData(sched);
-            if (!norm) return;
-            try {
-                localStorage.setItem(LOCAL_SCHEDULE_KEY, JSON.stringify(norm));
-                localStorage.setItem('tanago_schedule_start', norm.startTime);
-                localStorage.setItem('tanago_schedule_end', norm.endTime);
-            } catch (e) {}
-        }
-
-        function loadEndedLockState() {
-            try {
-                const raw = localStorage.getItem(LOCAL_ENDED_LOCK_KEY);
-                if (!raw) return { locked: false, lockedAt: 0, sessionKey: "" };
-                const parsed = JSON.parse(raw);
-                return {
-                    locked: Boolean(parsed.locked),
-                    lockedAt: Number(parsed.lockedAt) || 0,
-                    sessionKey: String(parsed.sessionKey || "")
-                };
-            } catch (e) {
-                return { locked: false, lockedAt: 0, sessionKey: "" };
-            }
-        }
-
-        function setEndedLockState(locked, lockedAt = Date.now(), sessionKey = "") {
-            endedLockState = locked
-                ? { locked: true, lockedAt: Number(lockedAt) || Date.now(), sessionKey: String(sessionKey || "") }
-                : { locked: false, lockedAt: 0, sessionKey: "" };
-            try {
-                if (endedLockState.locked) {
-                    localStorage.setItem(LOCAL_ENDED_LOCK_KEY, JSON.stringify(endedLockState));
+                if (now - startedAt < maxMs || fwRockets.length > 0 || fwParticles.length > 0) {
+                    fwAnimFrameId = requestAnimationFrame(loop);
                 } else {
-                    localStorage.removeItem(LOCAL_ENDED_LOCK_KEY);
+                    stopFireworks();
                 }
-            } catch (e) {}
+            }
+            fwAnimFrameId = requestAnimationFrame(loop);
         }
 
-        let assignedName = localStorage.getItem('tanago_player_name') || "";
-        let tournamentData = { participants: loadLocalParticipants() };
-        let pendingCloudSavePromise = Promise.resolve();
-        let wakeLock = null;
-        let isWakeLockEnabled = true;
+        function triggerFireworks(totalCount = 0) {
+            if (totalCount > 0 && !isMilestoneCount(totalCount)) return;
+            launchTieredFireworks(totalCount >= 100 ? totalCount : 100);
+        }
 
-        let lastRemoteTriggerAt = 0;
-        const REMOTE_DEBOUNCE_MS = 350;
-        let speechRecognition = null;
-        let isSpeechRecEnabled = false;
-        let lastSpeechTriggerAt = 0;
+        const FIREWORK_TEST_SEQUENCE = [100, 200, 300, 400, 500];
+        let fireworkTestStepIndex = 0;
 
-        let endedLockState = loadEndedLockState();
-        const initialSchedule = loadLocalSchedule();
-        let scheduleStartTime = initialSchedule.startTime;
-        let scheduleEndTime = initialSchedule.endTime;
-        let tournamentPhase = endedLockState.locked ? "ended" : initialSchedule.phase;
-        let scheduleUpdatedAt = Math.max(initialSchedule.updatedAt || 0, endedLockState.lockedAt || 0);
-        let currentSessionKey = initialSchedule.sessionKey || "";
-        let autoStartTriggeredForDay = "";
-        let autoEndTriggeredForDay = "";
-        let lastAnnouncedPhase = "";
+        function updateFireworkCycleButtonLabel() {
+            const btn = document.getElementById('fireworkCycleBtn');
+            if (!btn) return;
+            const nextCount = FIREWORK_TEST_SEQUENCE[fireworkTestStepIndex % FIREWORK_TEST_SEQUENCE.length];
+            const nextSoku = Math.floor(nextCount / 100);
+            const suffix = nextCount >= 500 ? '500匹+ / 5束〜' : `${nextCount}匹 / ${nextSoku}束`;
+            btn.innerText = `🎆 花火テスト確認（次: ${suffix}）`;
+        }
 
-        let bgImageDataUrl = localStorage.getItem('tanago_bg_image') || "";
+        function cycleFireworkTest() {
+            const sampleTotal = FIREWORK_TEST_SEQUENCE[fireworkTestStepIndex % FIREWORK_TEST_SEQUENCE.length];
+            fireworkTestStepIndex = (fireworkTestStepIndex + 1) % FIREWORK_TEST_SEQUENCE.length;
+            updateFireworkCycleButtonLabel();
+            launchTieredFireworks(sampleTotal);
+            const cfg = getFireworksConfig(Math.floor(sampleTotal / 100));
+            showToast(`🎆 ${cfg.label}（${cfg.rockets}発）を再生中`);
+        }
 
-        let voiceEnabled = true;
-        const NORMAL_VOLUME = 0.6;
-        const HIGHLIGHT_VOLUME = 1.0;
-        const AUDIO_POOL_SIZE = 4;
+        function resetAndStopFireworks() {
+            stopFireworks();
+            fireworkTestStepIndex = 0;
+            updateFireworkCycleButtonLabel();
+            showToast('花火を停止し、100匹からに戻しました');
+        }
 
         const SOUND_FILES = {
             normal: './sounds/たなごちゃん.m4a',
+            start: './sounds/start.m4a',
             katame: './sounds/katame.m4a',
             ryome: './sounds/ryome.m4a',
             tsunuke: './sounds/tsunuke.m4a',
@@ -1013,354 +736,19 @@
             '2soku': './sounds/2soku.m4a',
             '3soku': './sounds/3soku.m4a',
             '4soku': './sounds/4soku.m4a',
-            '5soku': './sounds/5soku.m4a',
-            start: './sounds/taikaikaisi.m4a',
-            end: './sounds/taikaisyuryo.m4a'
+            '5soku': './sounds/5soku.m4a'
         };
 
         const audioPools = {};
         const poolIndices = {};
-        const loadErrors = {};
+        let audioUnlocked = false;
 
-        function resetAllCountsToZero(options = {}) {
-            const syncCloud = options.syncCloud !== false;
-            const notify = Boolean(options.notify);
-
-            const list = Array.isArray(tournamentData.participants) ? tournamentData.participants : [];
-            list.forEach((p) => {
-                p.counts = { male: 0, female: 0, unknown: 0 };
-            });
-
-            if (assignedName && !list.some(p => p.name === assignedName)) {
-                list.push({
-                    name: assignedName,
-                    counts: { male: 0, female: 0, unknown: 0 }
-                });
-            }
-
-            tournamentData.participants = list;
-            saveLocalParticipants(tournamentData.participants);
-            updateUI();
-
-            if (notify) {
-                showToast('大会開始のためカウンターを0にリセットしました');
-            }
-            if (syncCloud && assignedName) {
-                return saveToCloud();
-            }
-            return Promise.resolve();
-        }
-
-        function handleStartResetIfNeeded(sessionKey, options = {}) {
-            const key = sessionKey || `${getTodayKey()}-${scheduleStartTime || 'manual'}-${scheduleUpdatedAt || 0}`;
-            const lastResetKey = localStorage.getItem(LOCAL_RESET_SESSION_KEY) || "";
-            if (lastResetKey === key) return Promise.resolve();
-
-            localStorage.setItem(LOCAL_RESET_SESSION_KEY, key);
-            resetCountdownAlertsForNewSession();
-            return resetAllCountsToZero({
-                syncCloud: options.syncCloud !== false,
-                notify: options.notify !== false
-            });
-        }
-
-        function isTournamentEnded(now = new Date()) {
-            if (endedLockState.locked || tournamentPhase === "ended") return true;
-            const endDate = parseTimeToTodayDate(scheduleEndTime, now);
-            if (endDate && now >= endDate) return true;
-            return false;
-        }
-
-        function isTournamentRunning(now = new Date()) {
-            if (isTournamentEnded(now)) return false;
-            if (tournamentPhase === "running") return true;
-            const startDate = parseTimeToTodayDate(scheduleStartTime, now);
-            const endDate = parseTimeToTodayDate(scheduleEndTime, now);
-            if (startDate && now >= startDate && (!endDate || now < endDate)) {
-                return true;
-            }
-            return false;
-        }
-
-        function getBlockedReasonText(now = new Date()) {
-            if (isTournamentEnded(now)) return "大会終了のため次の開始までカウントできません";
-            return "大会開始前のためカウントできません";
-        }
-
-        function updateCounterLockUI(now = new Date()) {
-            const ended = isTournamentEnded(now);
-            const running = isTournamentRunning(now);
-            const counterSection = document.getElementById('counterSection');
-            const endedNoticeSection = document.getElementById('endedNoticeSection');
-            const mainBtn = document.getElementById('mainCircleBtn');
-            const decBtn = document.getElementById('decrementBtn');
-            const subLabel = document.getElementById('counterSubLabel');
-            const pulseRing = document.getElementById('counterPulseRing');
-
-            if (counterSection) {
-                counterSection.classList.toggle('hidden', ended);
-                counterSection.setAttribute('aria-hidden', String(ended));
-            }
-            if (endedNoticeSection) {
-                endedNoticeSection.classList.toggle('hidden', !ended);
-            }
-
-            if (!mainBtn || !decBtn || !subLabel) return;
-
-            if (running) {
-                mainBtn.disabled = false;
-                decBtn.disabled = false;
-                mainBtn.style.pointerEvents = '';
-                decBtn.style.pointerEvents = '';
-                mainBtn.classList.remove('opacity-45', 'grayscale', 'cursor-not-allowed');
-                decBtn.classList.remove('opacity-45', 'cursor-not-allowed');
-                if (pulseRing) pulseRing.classList.remove('hidden');
-                subLabel.innerText = "たなごちゃんです";
-            } else {
-                mainBtn.disabled = true;
-                decBtn.disabled = true;
-                mainBtn.style.pointerEvents = 'none';
-                decBtn.style.pointerEvents = 'none';
-                mainBtn.classList.add('opacity-45', 'grayscale', 'cursor-not-allowed');
-                decBtn.classList.add('opacity-45', 'cursor-not-allowed');
-                if (pulseRing) pulseRing.classList.add('hidden');
-                subLabel.innerText = ended ? "終了しました" : "開始前です";
-            }
-        }
-
-        function setLastKeyStatus(text) {
-            const el = document.getElementById('lastKeyStatus');
-            if (el) el.innerText = text;
-        }
-
-        function triggerRemoteIncrement(sourceLabel) {
-            if (!assignedName) return;
-            if (!isTournamentRunning()) {
-                updateCounterLockUI();
-                setLastKeyStatus(`${sourceLabel}（停止中）`);
-                showToast(getBlockedReasonText());
-                return;
-            }
-            const now = Date.now();
-            if (now - lastRemoteTriggerAt < REMOTE_DEBOUNCE_MS) return;
-            lastRemoteTriggerAt = now;
-            setLastKeyStatus(`${sourceLabel} で +1`);
-            incrementCount();
-        }
-
-        document.addEventListener('keydown', (event) => {
-            if (!assignedName) return;
-            const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-            if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
-
-            const plusKeys = [' ', 'Spacebar', 'Enter', 'ArrowUp', 'MediaTrackNext', 'AudioVolumeUp'];
-            const minusKeys = ['Backspace', 'ArrowDown', 'MediaTrackPrevious'];
-
-            if (plusKeys.includes(event.key) || plusKeys.includes(event.code)) {
-                event.preventDefault();
-                triggerRemoteIncrement(`キー[${event.code || event.key}]`);
-            } else if (minusKeys.includes(event.key) || minusKeys.includes(event.code)) {
-                event.preventDefault();
-                if (!isTournamentRunning()) {
-                    updateCounterLockUI();
-                    showToast(getBlockedReasonText());
-                    return;
-                }
-                setLastKeyStatus(`キー[${event.code || event.key}] で -1`);
-                decrementCount();
-            }
-        });
-
-        function toggleSpeechRecognition() {
-            if (!assignedName) return;
-            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-            const btn = document.getElementById('speechRecBtn');
-
-            if (!SpeechRec) {
-                showToast('このブラウザは音声認識に非対応です');
-                return;
-            }
-
-            if (isSpeechRecEnabled) {
-                isSpeechRecEnabled = false;
-                if (speechRecognition) {
-                    try { speechRecognition.stop(); } catch (e) {}
-                }
-                if (btn) {
-                    btn.innerText = "🎤 音声認識:OFF";
-                    btn.className = "px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold shrink-0 whitespace-nowrap";
-                }
-                showToast('音声認識を停止しました');
-                return;
-            }
-
-            if (!speechRecognition) {
-                speechRecognition = new SpeechRec();
-                speechRecognition.lang = 'ja-JP';
-                speechRecognition.continuous = true;
-                speechRecognition.interimResults = false;
-
-                speechRecognition.onresult = (event) => {
-                    if (!isSpeechRecEnabled || !assignedName) return;
-                    const lastIdx = event.results.length - 1;
-                    const transcript = (event.results[lastIdx][0].transcript || '').trim();
-                    const keywords = ['カウント', 'たなご', 'はいった', '入った', 'いち', '1', 'プラス'];
-                    const hit = keywords.some(k => transcript.includes(k));
-                    const now = Date.now();
-                    if (hit && now - lastSpeechTriggerAt > 800) {
-                        lastSpeechTriggerAt = now;
-                        triggerRemoteIncrement(`音声「${transcript}」`);
-                    }
-                };
-
-                speechRecognition.onerror = () => {
-                    if (isSpeechRecEnabled) {
-                        setLastKeyStatus('音声認識: マイク待機中/再試行');
-                    }
-                };
-
-                speechRecognition.onend = () => {
-                    if (isSpeechRecEnabled && assignedName) {
-                        try { speechRecognition.start(); } catch (e) {}
-                    }
-                };
-            }
-
-            try {
-                isSpeechRecEnabled = true;
-                speechRecognition.start();
-                if (btn) {
-                    btn.innerText = "🎤 音声認識:ON";
-                    btn.className = "px-2 py-1 rounded-lg bg-emerald-950/90 border border-emerald-700/70 text-emerald-300 text-[10px] font-bold shrink-0 whitespace-nowrap";
-                }
-                setLastKeyStatus('音声認識ON（開催中のみ反応）');
-                showToast('音声認識を開始しました');
-            } catch (e) {
-                isSpeechRecEnabled = false;
-                showToast('マイク許可を確認してください');
-            }
-        }
-
-        function handleNameSubmit(event) {
-            event.preventDefault();
-            const input = document.getElementById('playerNameInput');
-            const errEl = document.getElementById('nameErrorMsg');
-            const nameVal = input.value.trim();
-
-            errEl.classList.add('hidden');
-            if (!nameVal) {
-                errEl.innerText = '選手名を入力してください。';
-                errEl.classList.remove('hidden');
-                return;
-            }
-
-            assignedName = nameVal;
-            localStorage.setItem('tanago_player_name', assignedName);
-            initPlayerView();
-            showToast(`${assignedName} で開始しました`);
-        }
-
-        function resetPlayerName() {
-            if (!confirm('参加選手名を変更しますか？')) return;
-            speechQueue.length = 0;
-            isSpeakingRanking = false;
-            if ('speechSynthesis' in window) {
-                window.speechSynthesis.cancel();
-            }
-            if (isSpeechRecEnabled && speechRecognition) {
-                isSpeechRecEnabled = false;
-                try { speechRecognition.stop(); } catch (e) {}
-            }
-            assignedName = "";
-            localStorage.removeItem('tanago_player_name');
-            initPlayerView();
-        }
-
-        function applyBgImage(dataUrl) {
-            const body = document.getElementById('appBody');
-            const clearBtn = document.getElementById('clearBgBtn');
-            if (dataUrl) {
-                body.style.backgroundImage = `url("${dataUrl}")`;
-                body.classList.add('bg-photo-active');
-                if (clearBtn) clearBtn.classList.remove('hidden');
-            } else {
-                body.style.backgroundImage = '';
-                body.classList.remove('bg-photo-active');
-                if (clearBtn) clearBtn.classList.add('hidden');
-            }
-        }
-
-        function triggerBgImagePicker() {
-            if (!assignedName) return;
-            const input = document.getElementById('bgImageInput');
-            if (input) {
-                input.value = "";
-                input.click();
-            }
-        }
-
-        function handleBgImageChange(event) {
-            const file = event.target.files && event.target.files[0];
-            if (!file) return;
-            if (!file.type.startsWith('image/')) {
-                showToast('画像ファイルを選択してください');
-                return;
-            }
-            const reader = new FileReader();
-            reader.onload = () => {
-                const img = new Image();
-                img.onload = () => {
-                    const maxDim = 1280;
-                    let width = img.width;
-                    let height = img.height;
-                    if (width > maxDim || height > maxDim) {
-                        if (width >= height) {
-                            height = Math.round((height * maxDim) / width);
-                            width = maxDim;
-                        } else {
-                            width = Math.round((width * maxDim) / height);
-                            height = maxDim;
-                        }
-                    }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, width, height);
-                    const compressed = canvas.toDataURL('image/jpeg', 0.8);
-                    try {
-                        localStorage.setItem('tanago_bg_image', compressed);
-                        bgImageDataUrl = compressed;
-                        applyBgImage(bgImageDataUrl);
-                        showToast('背景写真を設定しました');
-                    } catch (err) {
-                        bgImageDataUrl = compressed;
-                        applyBgImage(bgImageDataUrl);
-                        showToast('背景を反映しました（保存容量上限のため一時反映）');
-                    }
-                };
-                img.src = reader.result;
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function clearBgImage() {
-            bgImageDataUrl = "";
-            localStorage.removeItem('tanago_bg_image');
-            applyBgImage("");
-            showToast('背景写真を解除しました');
-        }
-
-        function createAudioInstance(key, src) {
+        function createAudioInstance(src) {
             const audio = new Audio(src);
             audio.preload = 'auto';
             audio.playsInline = true;
             audio.setAttribute('playsinline', '');
             audio.setAttribute('webkit-playsinline', '');
-            audio.addEventListener('error', () => {
-                loadErrors[key] = true;
-                console.warn(`音声ファイル読み込みエラー [${key}]: ${src}`);
-            });
             return audio;
         }
 
@@ -1368,66 +756,133 @@
             Object.keys(SOUND_FILES).forEach((key) => {
                 audioPools[key] = [];
                 poolIndices[key] = 0;
-                loadErrors[key] = false;
                 for (let i = 0; i < AUDIO_POOL_SIZE; i++) {
-                    audioPools[key].push(createAudioInstance(key, SOUND_FILES[key]));
+                    audioPools[key].push(createAudioInstance(SOUND_FILES[key]));
                 }
             });
         }
 
         initAudioPools();
 
-        function unlockSpeechSynthesis() {
-            if (speechUnlocked || !('speechSynthesis' in window)) return;
+        window.addEventListener('resize', applyFontScaleGuard);
+        window.addEventListener('orientationchange', applyFontScaleGuard);
+
+        window.onload = async () => {
+            await clearStartupCaches();
+            applyFontScaleGuard();
+            loadStateFromStorage();
+            updateUI();
+            updateTimerDisplay();
+            requestWakeLock();
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
+            if (isTimerRunning) {
+                isTimerRunning = false;
+                startTimer(false, true);
+            }
+        };
+
+        async function unlockAudio() {
+            if (audioUnlocked) return true;
             try {
-                const u = new SpeechSynthesisUtterance(' ');
-                u.volume = 0;
-                u.rate = 10;
-                window.speechSynthesis.speak(u);
-                speechUnlocked = true;
-            } catch (e) {}
+                for (const key of Object.keys(audioPools)) {
+                    const pool = audioPools[key];
+                    if (!pool || pool.length === 0) continue;
+                    const audio = pool[0];
+                    audio.muted = true;
+                    audio.currentTime = 0;
+                    try {
+                        await audio.play();
+                        audio.pause();
+                        audio.currentTime = 0;
+                    } catch (innerErr) {
+                    } finally {
+                        audio.muted = false;
+                    }
+                }
+                audioUnlocked = true;
+                return true;
+            } catch (e) {
+                Object.values(audioPools).forEach(pool => pool.forEach(audio => audio.muted = false));
+                return false;
+            }
         }
 
-        document.addEventListener('pointerdown', unlockSpeechSynthesis, { once: true });
-        document.addEventListener('touchstart', unlockSpeechSynthesis, { once: true });
+        document.addEventListener('pointerdown', () => { unlockAudio(); }, { once: true });
 
-        function toggleVoice() {
-            voiceEnabled = !voiceEnabled;
-            const btn = document.getElementById('voiceToggleBtn');
-            if (voiceEnabled) {
-                unlockSpeechSynthesis();
-                btn.innerText = "🔊音声:ON";
-                btn.className = "px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap";
-                showToast("音声読み上げ：ON");
-            } else {
-                speechQueue.length = 0;
-                isSpeakingRanking = false;
-                if ('speechSynthesis' in window) {
-                    window.speechSynthesis.cancel();
+        async function requestWakeLock() {
+            if (!wakeLockEnabled || !('wakeLock' in navigator)) return;
+            try {
+                if (document.visibilityState === 'visible') {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLock.addEventListener('release', () => {
+                        wakeLock = null;
+                        if (wakeLockEnabled) setTimeout(requestWakeLock, 1000);
+                    });
                 }
-                btn.innerText = "🔇音声:OFF";
-                btn.className = "px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold shadow whitespace-nowrap";
-                showToast("音声読み上げ：OFF");
+            } catch (err) {}
+        }
+
+        function toggleWakeLock() {
+            wakeLockEnabled = !wakeLockEnabled;
+            const btn = document.getElementById('wakeLockToggleBtn');
+            if (wakeLockEnabled) {
+                requestWakeLock();
+                btn.className = "px-2 py-1 rounded-lg bg-emerald-600 text-white transition text-[10px] font-bold shadow whitespace-nowrap";
+                btn.innerText = "消灯:ON";
+                showToast("画面の消灯防止：ON");
+            } else {
+                if (wakeLock) { wakeLock.release(); wakeLock = null; }
+                btn.className = "px-2 py-1 rounded-lg bg-slate-800 text-slate-400 transition text-[10px] font-bold whitespace-nowrap";
+                btn.innerText = "消灯:OFF";
+                showToast("画面の消灯防止：OFF");
+            }
+        }
+
+        document.addEventListener('visibilitychange', async () => {
+            if (wakeLockEnabled && document.visibilityState === 'visible') {
+                await requestWakeLock();
+            }
+        });
+
+        function toggleVoiceGender() {
+            const btn = document.getElementById('voiceGenderBtn');
+            if (voiceGender === 'female') {
+                voiceGender = 'male';
+                btn.className = "px-2 py-1 rounded-lg bg-blue-600/30 text-blue-300 border border-blue-500/50 transition text-[10px] font-bold whitespace-nowrap";
+                btn.innerText = "声:男性";
+                showToast("音声を「男性の声」に切り替えました");
+            } else {
+                voiceGender = 'female';
+                btn.className = "px-2 py-1 rounded-lg bg-pink-600/30 text-pink-300 border border-pink-500/50 transition text-[10px] font-bold whitespace-nowrap";
+                btn.innerText = "声:女性";
+                showToast("音声を「女性の声」に切り替えました");
             }
         }
 
         function speakText(textToSpeak, isMilestone = false) {
             if (!voiceEnabled || !('speechSynthesis' in window)) return;
-            enqueueSpeech(textToSpeak, {
-                rate: 1.1,
-                pitch: 1.3,
-                volume: isMilestone ? HIGHLIGHT_VOLUME : NORMAL_VOLUME,
-                isRanking: false,
-                replaceQueue: true
-            });
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                utterance.lang = 'ja-JP';
+                utterance.rate = voiceGender === 'female' ? 1.1 : 1.0;
+                utterance.pitch = voiceGender === 'female' ? 1.4 : 0.85;
+                utterance.volume = isMilestone ? HIGHLIGHT_VOLUME : NORMAL_VOLUME;
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {}
         }
 
-        function playSoundKey(key, isMilestone = false, fallbackText = 'たなごちゃんです', fallbackKey = 'normal') {
+        async function playSoundKey(key, isMilestone = false, fallbackText = 'たなご', fallbackKey = 'normal') {
             if (!voiceEnabled) return;
             try {
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (!audioUnlocked) await unlockAudio();
+
                 const pool = audioPools[key];
-                if (!pool || pool.length === 0 || loadErrors[key]) {
-                    if (key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
+                if (!pool || pool.length === 0) {
+                    if (key !== fallbackKey && audioPools[fallbackKey]) {
                         return playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                     }
                     speakText(fallbackText, isMilestone);
@@ -1439,18 +894,14 @@
                 poolIndices[key] = (idx + 1) % AUDIO_POOL_SIZE;
 
                 if (audio.error) {
-                    loadErrors[key] = true;
-                    if (key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
+                    if (key !== fallbackKey && audioPools[fallbackKey]) {
                         return playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                     }
                     speakText(fallbackText, isMilestone);
                     return;
                 }
 
-                if (audio.readyState === 0) {
-                    audio.load();
-                }
-
+                if (audio.readyState === 0) audio.load();
                 audio.pause();
                 audio.currentTime = 0;
                 audio.volume = isMilestone ? HIGHLIGHT_VOLUME : NORMAL_VOLUME;
@@ -1458,7 +909,7 @@
                 const playPromise = audio.play();
                 if (playPromise !== undefined) {
                     playPromise.catch(() => {
-                        if (key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
+                        if (key !== fallbackKey && audioPools[fallbackKey]) {
                             playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                         } else {
                             speakText(fallbackText, isMilestone);
@@ -1470,844 +921,398 @@
             }
         }
 
-        function getTodayKey(now = new Date()) {
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, '0');
-            const d = String(now.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
-        }
-
-        function parseTimeToTodayDate(hhmm, baseDate = new Date()) {
-            if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
-            const [h, m] = hhmm.split(':').map(Number);
-            return new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), h, m, 0, 0);
-        }
-
-        function formatDurationMMSS(totalSec) {
-            const safe = Math.max(0, Math.floor(totalSec));
-            const mins = Math.floor(safe / 60);
-            const secs = safe % 60;
-            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        }
-
-        function getCurrentScheduleSnapshot() {
-            return {
-                startTime: scheduleStartTime,
-                endTime: scheduleEndTime,
-                phase: endedLockState.locked ? "ended" : tournamentPhase,
-                updatedAt: scheduleUpdatedAt,
-                dayKey: getTodayKey(),
-                sessionKey: currentSessionKey
-            };
-        }
-
-        function applyScheduleSnapshot(incoming, options = {}) {
-            const norm = normalizeScheduleData(incoming);
-            if (!norm) return false;
-
-            const force = Boolean(options.force);
-            const announce = options.announce !== false;
-
-            if (!force) {
-                if (norm.updatedAt > 0 && scheduleUpdatedAt > 0 && norm.updatedAt < scheduleUpdatedAt) {
-                    return false;
-                }
-                if (endedLockState.locked && norm.phase !== "ended") {
-                    const isNewerThanEnd = norm.updatedAt > 0 && norm.updatedAt > endedLockState.lockedAt;
-                    const isNewSession = norm.sessionKey && norm.sessionKey !== endedLockState.sessionKey;
-                    if (!isNewerThanEnd && !isNewSession) {
-                        return false;
-                    }
-                    if (norm.phase === "running" || isNewerThanEnd) {
-                        setEndedLockState(false);
-                    }
-                }
-            } else {
-                if (norm.phase === "ended") {
-                    setEndedLockState(true, norm.updatedAt || Date.now(), norm.sessionKey || currentSessionKey);
-                } else {
-                    setEndedLockState(false);
-                }
-            }
-
-            const prevPhase = tournamentPhase;
-            const prevStart = scheduleStartTime;
-            const prevEnd = scheduleEndTime;
-
-            scheduleStartTime = norm.startTime;
-            scheduleEndTime = norm.endTime;
-            tournamentPhase = endedLockState.locked ? "ended" : norm.phase;
-
-            if (tournamentPhase === "ended" && !endedLockState.locked) {
-                setEndedLockState(true, norm.updatedAt || Date.now(), norm.sessionKey || currentSessionKey);
-            }
-
-            if (norm.updatedAt > 0) {
-                scheduleUpdatedAt = Math.max(scheduleUpdatedAt, norm.updatedAt);
-            }
-            if (norm.sessionKey) {
-                if (currentSessionKey !== norm.sessionKey) {
-                    resetCountdownAlertsForNewSession();
-                }
-                currentSessionKey = norm.sessionKey;
-            } else if (tournamentPhase === "running" && !currentSessionKey) {
-                currentSessionKey = `${norm.dayKey || getTodayKey()}-${scheduleStartTime || 'manual'}-${scheduleUpdatedAt || Date.now()}`;
-            }
-
-            if (prevStart !== scheduleStartTime || prevEnd !== scheduleEndTime) {
-                autoStartTriggeredForDay = "";
-                autoEndTriggeredForDay = "";
-                resetCountdownAlertsForNewSession();
-            }
-
-            saveLocalSchedule(getCurrentScheduleSnapshot());
-            updateScheduleUI();
-
-            if (tournamentPhase === "running") {
-                handleStartResetIfNeeded(currentSessionKey, {
-                    syncCloud: false,
-                    notify: announce && prevPhase !== "running"
-                });
-            }
-
-            if (announce && prevPhase !== tournamentPhase && lastAnnouncedPhase !== tournamentPhase) {
-                lastAnnouncedPhase = tournamentPhase;
-                if (tournamentPhase === "running") {
-                    playSoundKey('start', true, '大会開始です', 'normal');
-                    showToast('📢 大会開始が同期されました（カウント0リセット・有効）！');
-                } else if (tournamentPhase === "ended") {
-                    playSoundKey('end', true, '大会終了です', 'normal');
-                    showToast('⏹ 大会終了が同期されました（次の開始まで停止・非表示）！');
-                }
-            }
-            return true;
-        }
-
-        async function pushScheduleToCloud() {
-            const snap = getCurrentScheduleSnapshot();
-            saveLocalSchedule(snap);
-            try {
-                await fetch(GAS_API_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({
-                        action: 'saveSchedule',
-                        schedule: snap,
-                        participants: tournamentData.participants
-                    })
-                });
-            } catch (e) {
-                console.warn('スケジュール送信に失敗:', e);
-            }
-        }
-
-        function openScheduleModal() {
-            if (!isAdmin()) return;
-            document.getElementById('startTimeInput').value = scheduleStartTime;
-            document.getElementById('endTimeInput').value = scheduleEndTime;
-            document.getElementById('scheduleModal').classList.remove('hidden');
-        }
-
-        function closeScheduleModal() {
-            document.getElementById('scheduleModal').classList.add('hidden');
-        }
-
-        function saveScheduleTimes() {
-            if (!isAdmin()) return;
-            const startVal = document.getElementById('startTimeInput').value;
-            const endVal = document.getElementById('endTimeInput').value;
-            if (startVal && endVal && startVal >= endVal) {
-                showToast('終了時刻は開始時刻より後に設定してください');
-                return;
-            }
-            scheduleUpdatedAt = Date.now();
-            currentSessionKey = "";
-            lastAnnouncedPhase = "";
-            resetCountdownAlertsForNewSession();
-            setEndedLockState(false);
-            applyScheduleSnapshot({
-                startTime: startVal,
-                endTime: endVal,
-                phase: "idle",
-                updatedAt: scheduleUpdatedAt,
-                dayKey: getTodayKey(),
-                sessionKey: ""
-            }, { force: true, announce: false });
-            closeScheduleModal();
-            pushScheduleToCloud();
-            showToast('新しい大会時刻を全端末へ同期しました');
-        }
-
-        function clearScheduleTimes() {
-            if (!isAdmin()) return;
-            scheduleUpdatedAt = Date.now();
-            currentSessionKey = "";
-            lastAnnouncedPhase = "";
-            resetCountdownAlertsForNewSession();
-            setEndedLockState(false);
-            applyScheduleSnapshot({
-                startTime: "",
-                endTime: "",
-                phase: "idle",
-                updatedAt: scheduleUpdatedAt,
-                dayKey: getTodayKey(),
-                sessionKey: ""
-            }, { force: true, announce: false });
-            document.getElementById('startTimeInput').value = "";
-            document.getElementById('endTimeInput').value = "";
-            closeScheduleModal();
-            pushScheduleToCloud();
-            showToast('時刻設定をクリアして全端末へ同期しました');
-        }
-
-        async function manualStartTournament() {
-            if (!isAdmin()) return;
-            const dayKey = getTodayKey();
-            const nowTs = Date.now();
-            scheduleUpdatedAt = nowTs;
-            currentSessionKey = `${dayKey}-manual-${nowTs}`;
-            autoStartTriggeredForDay = dayKey;
-            lastAnnouncedPhase = "running";
-            resetCountdownAlertsForNewSession();
-            setEndedLockState(false);
-
-            applyScheduleSnapshot({
-                startTime: scheduleStartTime,
-                endTime: scheduleEndTime,
-                phase: "running",
-                updatedAt: scheduleUpdatedAt,
-                dayKey,
-                sessionKey: currentSessionKey
-            }, { force: true, announce: false });
-
-            localStorage.setItem(LOCAL_RESET_SESSION_KEY, currentSessionKey);
-            await resetAllCountsToZero({ syncCloud: false, notify: false });
-            await pushScheduleToCloud();
-
-            playSoundKey('start', true, '大会開始です', 'normal');
-            showToast('📢 大会開始！カウンターを0にリセットしました');
-        }
-
-        async function manualEndTournament() {
-            if (!isAdmin()) return;
-            const dayKey = getTodayKey();
-            const nowTs = Date.now();
-            scheduleUpdatedAt = nowTs;
-            autoEndTriggeredForDay = dayKey;
-            lastAnnouncedPhase = "ended";
-            setEndedLockState(true, nowTs, currentSessionKey);
-
-            applyScheduleSnapshot({
-                startTime: scheduleStartTime,
-                endTime: scheduleEndTime,
-                phase: "ended",
-                updatedAt: scheduleUpdatedAt,
-                dayKey,
-                sessionKey: currentSessionKey
-            }, { force: true, announce: false });
-            await pushScheduleToCloud();
-            playSoundKey('end', true, '大会終了です', 'normal');
-            showToast('⏹ 大会終了（次の開始まで操作不可・非表示）を同期しました！');
-        }
-
-        function buildTopThreeAnnouncementText() {
-            const sorted = getSortedRankingList();
-            if (sorted.length === 0) {
-                return "残り時間5分前です。現在の上位3名を発表します。現在、集計中のランキングデータはありません。";
-            }
-            const topList = sorted.slice(0, RANKING_VOICE_TOP_N);
-            const parts = ["残り時間5分前です。現在の上位3名を発表します。"];
-            topList.forEach((p, idx) => {
-                parts.push(`${idx + 1}位、${p.name}さん、${getTotalCount(p)}匹。`);
-            });
-            return parts.join(" ");
-        }
-
-        function checkCountdownVoiceAlerts(now, endDate) {
-            if (!voiceEnabled || !endDate) return;
-            if (!isTournamentRunning(now)) return;
-
-            const remainingSec = Math.floor((endDate - now) / 1000);
-            if (remainingSec < 0) return;
-
-            const sessionKey = getActiveScheduleSessionKey(now);
-
-            // 残り5分前：上位3名を発表（1セッション1回）
-            if (remainingSec <= 300 && remainingSec > 60 && announced5MinSessionKey !== sessionKey) {
-                announced5MinSessionKey = sessionKey;
-                const msg = buildTopThreeAnnouncementText();
-                showToast('📢 残り5分前：上位3名を発表します');
-                enqueueSpeech(msg, { rate: 1.05, pitch: 1.15, volume: HIGHLIGHT_VOLUME, isRanking: true });
-            }
-
-            // 残り1分前：アナウンス（1セッション1回）
-            if (remainingSec <= 60 && remainingSec > 10 && announced1MinSessionKey !== sessionKey) {
-                announced1MinSessionKey = sessionKey;
-                showToast('⏱ 残り時間1分前です');
-                enqueueSpeech("残り時間1分前です。", { rate: 1.08, pitch: 1.2, volume: HIGHLIGHT_VOLUME, isRanking: false });
-            }
-
-            // 残り10秒〜1秒：カウントダウン音声出力
-            if (remainingSec <= 10 && remainingSec >= 1 && lastCountdownSecSpoken !== remainingSec) {
-                if (announced1MinSessionKey !== sessionKey) {
-                    announced1MinSessionKey = sessionKey;
-                }
-                lastCountdownSecSpoken = remainingSec;
-                enqueueSpeech(`${remainingSec}`, {
-                    rate: 1.15,
-                    pitch: 1.25,
-                    volume: HIGHLIGHT_VOLUME,
-                    isRanking: false,
-                    replaceQueue: true
-                });
-            }
-        }
-
-        async function checkScheduleTick() {
-            if (!assignedName) {
-                updateScheduleUI();
-                return;
-            }
-            const now = new Date();
-            const dayKey = getTodayKey(now);
-            const startDate = parseTimeToTodayDate(scheduleStartTime, now);
-            const endDate = parseTimeToTodayDate(scheduleEndTime, now);
-
-            if (startDate && now >= startDate && (!endDate || now < endDate) && autoStartTriggeredForDay !== dayKey) {
-                autoStartTriggeredForDay = dayKey;
-                if (!endedLockState.locked && tournamentPhase !== "ended") {
-                    const wasRunning = tournamentPhase === "running";
-                    tournamentPhase = "running";
-                    if (!currentSessionKey) {
-                        currentSessionKey = `${dayKey}-sched-${scheduleStartTime}-${scheduleUpdatedAt || 0}`;
-                    }
-                    resetCountdownAlertsForNewSession();
-                    saveLocalSchedule(getCurrentScheduleSnapshot());
-                    await handleStartResetIfNeeded(currentSessionKey, {
-                        syncCloud: true,
-                        notify: !wasRunning
-                    });
-                    if (lastAnnouncedPhase !== "running") {
-                        lastAnnouncedPhase = "running";
-                        playSoundKey('start', true, '大会開始です', 'normal');
-                        showToast('📢 開始時刻になりました（カウンター0リセット・有効）！');
-                    }
-                }
-            }
-
-            checkCountdownVoiceAlerts(now, endDate);
-
-            if (endDate && now >= endDate && autoEndTriggeredForDay !== dayKey) {
-                autoEndTriggeredForDay = dayKey;
-                const nowTs = Date.now();
-                scheduleUpdatedAt = Math.max(scheduleUpdatedAt, nowTs);
-                tournamentPhase = "ended";
-                setEndedLockState(true, scheduleUpdatedAt, currentSessionKey);
-                saveLocalSchedule(getCurrentScheduleSnapshot());
-                if (lastAnnouncedPhase !== "ended") {
-                    lastAnnouncedPhase = "ended";
-                    playSoundKey('end', true, '大会終了です', 'normal');
-                    showToast('⏹ 終了時刻になりました（次の開始まで操作不可・非表示）！');
-                }
-            }
-
-            updateScheduleUI(now);
-        }
-
-        function updateScheduleUI(now = new Date()) {
-            const rangeEl = document.getElementById('scheduleRangeText');
-            const badgeEl = document.getElementById('scheduleStateBadge');
-            const cdEl = document.getElementById('scheduleCountdownText');
-            if (!rangeEl || !badgeEl || !cdEl) return;
-
-            const startText = scheduleStartTime || "--:--";
-            const endText = scheduleEndTime || "--:--";
-            rangeEl.innerText = `${startText} 〜 ${endText}`;
-
-            const startDate = parseTimeToTodayDate(scheduleStartTime, now);
-            const endDate = parseTimeToTodayDate(scheduleEndTime, now);
-
-            if (isTournamentEnded(now)) {
-                badgeEl.innerText = "終了";
-                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700/60 shrink-0";
-                cdEl.innerText = "00:00";
-                updateCounterLockUI(now);
-                return;
-            }
-
-            if (tournamentPhase === "running" || (startDate && now >= startDate && (!endDate || now < endDate))) {
-                badgeEl.innerText = "開催中";
-                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/60 shrink-0";
-                if (endDate) {
-                    const diffSec = Math.max(0, Math.floor((endDate - now) / 1000));
-                    cdEl.innerText = `残 ${formatDurationMMSS(diffSec)}`;
-                } else {
-                    cdEl.innerText = "進行中";
-                }
-                updateCounterLockUI(now);
-                return;
-            }
-
-            if (startDate && now < startDate) {
-                badgeEl.innerText = "開始待ち";
-                badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/60 shrink-0";
-                const diffSec = Math.max(0, Math.floor((startDate - now) / 1000));
-                cdEl.innerText = `始 ${formatDurationMMSS(diffSec)}`;
-                updateCounterLockUI(now);
-                return;
-            }
-
-            badgeEl.innerText = "待機中";
-            badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0";
-            cdEl.innerText = "--:--";
-            updateCounterLockUI(now);
-        }
-
         function speakTanagoForTotal(totalCount) {
-            if (!voiceEnabled) return;
-            if (isSpeakingRanking) return;
-
-            if (totalCount === 1) {
-                playSoundKey('katame', true, 'かためです', 'normal');
-                return;
-            }
-            if (totalCount === 2) {
-                playSoundKey('ryome', true, 'りょうめです', 'normal');
-                return;
-            }
             if (totalCount === 10) {
-                playSoundKey('tsunuke', true, 'つぬけです', 'normal');
-                return;
+                triggerFireworks(10);
+            } else if (totalCount > 0 && totalCount % 100 === 0 && lastCelebratedHundred !== totalCount) {
+                lastCelebratedHundred = totalCount;
+                launchTieredFireworks(totalCount);
             }
-            if (totalCount === 100) {
-                playSoundKey('1soku', true, '1そくです', 'normal');
-                return;
-            }
-            if (totalCount === 200) {
-                playSoundKey('2soku', true, '2そくです', 'normal');
-                return;
-            }
-            if (totalCount === 300) {
-                playSoundKey('3soku', true, '3そくです', 'normal');
-                return;
-            }
-            if (totalCount === 400) {
-                playSoundKey('4soku', true, '4そくです', 'normal');
-                return;
-            }
-            if (totalCount === 500) {
-                playSoundKey('5soku', true, '5そくです', 'normal');
-                return;
-            }
-            if (totalCount === 503) {
-                speakText('ごー丸さんです', true);
-                return;
-            }
-            if (totalCount >= 150 && totalCount % 50 === 0) {
+
+            if (totalCount === 1) return playSoundKey('katame', true, 'かためです', 'normal');
+            if (totalCount === 2) return playSoundKey('ryome', true, 'りょうめです', 'normal');
+            if (totalCount === 10) return playSoundKey('tsunuke', true, 'つぬけです', 'normal');
+            if (totalCount === 100) return playSoundKey('1soku', true, '1そくです', 'normal');
+            if (totalCount === 200) return playSoundKey('2soku', true, '二そくです', 'normal');
+            if (totalCount === 300) return playSoundKey('3soku', true, '三そくです', 'normal');
+            if (totalCount === 400) return playSoundKey('4soku', true, '四そくです', 'normal');
+            if (totalCount === 500) return playSoundKey('5soku', true, '五そくです', 'normal');
+            if (totalCount === 503) return speakText('ごー丸さんです', true);
+
+            if (totalCount > 0 && totalCount % 50 === 0) {
                 const soku = Math.floor(totalCount / 100);
                 const isHan = (totalCount % 100) === 50;
                 const numbers = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-                const sokuStr = soku <= 10 ? numbers[soku] + 'そく' : soku + 'そく';
-                const textToSpeak = isHan ? `${sokuStr}はんです` : `${sokuStr}です`;
+                const sokuStr = soku > 0 && soku <= 10 ? numbers[soku] + 'そく' : (soku > 10 ? soku + 'そく' : '');
+                const textToSpeak = isHan ? (soku === 0 ? 'はんそくです' : `${sokuStr}はんです`) : `${sokuStr}です`;
                 speakText(textToSpeak, true);
                 return;
             }
-
-            playSoundKey('normal', false, 'たなごちゃんです', 'normal');
+            playSoundKey('normal', false, 'たなご', 'normal');
         }
 
-        function getSortedRankingList() {
-            return [...(tournamentData.participants || [])]
-                .filter(p => p && p.name !== "管理者" && p.name !== "本部")
-                .sort((a, b) => getTotalCount(b) - getTotalCount(a));
+        function triggerVibration() {
+            if (vibrationEnabled && navigator.vibrate) navigator.vibrate(40);
         }
 
-        function buildRankingSpeechText(sortedList) {
-            if (!Array.isArray(sortedList) || sortedList.length === 0) {
-                return "現在、集計中のランキングデータはありません。";
-            }
-
-            const topList = sortedList.slice(0, RANKING_VOICE_TOP_N);
-            const parts = [`現在の上位${topList.length}名を発表します。`];
-            topList.forEach((p, idx) => {
-                const rank = idx + 1;
-                const total = getTotalCount(p);
-                parts.push(`${rank}位、${p.name}さん、${total}匹。`);
-            });
-            return parts.join(" ");
+        function getElapsedHourRangeKey() {
+            if (!firstActionRealTime) firstActionRealTime = Date.now();
+            const elapsedSecondsFromStart = Math.floor((Date.now() - firstActionRealTime) / 1000);
+            const hourIndex = Math.floor(elapsedSecondsFromStart / 3600);
+            const blockStartTime = new Date(firstActionRealTime + (hourIndex * 3600 * 1000));
+            const blockEndTime = new Date(firstActionRealTime + ((hourIndex + 1) * 3600 * 1000));
+            const startStr = String(blockStartTime.getHours()).padStart(2, '0') + ':' + String(blockStartTime.getMinutes()).padStart(2, '0');
+            const endStr = String(blockEndTime.getHours()).padStart(2, '0') + ':' + String(blockEndTime.getMinutes()).padStart(2, '0');
+            return `${startStr}〜${endStr} (${hourIndex + 1}h目)`;
         }
 
-        function speakRankingNow(forceEvenIfOff = false) {
-            if (!isAdmin()) return;
-            if (!forceEvenIfOff && !voiceEnabled) return;
-            if (!('speechSynthesis' in window)) return;
+        function incrementCategory(category) {
+            if (!firstActionRealTime) firstActionRealTime = Date.now();
+            counts[category] = (Number(counts[category]) || 0) + 1;
 
-            const modal = document.getElementById('rankingModal');
-            if (!modal || modal.classList.contains('hidden')) return;
+            const hourKey = getElapsedHourRangeKey();
+            if (!hourlyCounts[hourKey]) hourlyCounts[hourKey] = { male: 0, female: 0, other: 0, any: 0 };
+            hourlyCounts[hourKey][category] = (Number(hourlyCounts[hourKey][category]) || 0) + 1;
 
-            const sorted = getSortedRankingList();
-            const speechText = buildRankingSpeechText(sorted);
+            actionHistory.push({ type: 'add', category, hourKey });
 
-            enqueueSpeech(speechText, {
-                rate: 1.05,
-                pitch: 1.15,
-                volume: HIGHLIGHT_VOLUME,
-                isRanking: true,
-                forceEvenIfOff,
-                replaceQueue: true
-            });
-        }
+            const total = getTotalCount();
+            if (!isTimerRunning && total === 1) startTimer(false, false);
 
-        window.addEventListener('resize', applyFontScaleGuard);
-        window.addEventListener('orientationchange', applyFontScaleGuard);
-
-        window.onload = () => {
-            applyFontScaleGuard();
-            resizeFireworksCanvas();
-            applyBgImage(bgImageDataUrl);
-            updateScheduleUI();
-            setInterval(checkScheduleTick, 1000);
-            setInterval(() => {
-                if (assignedName && document.visibilityState === 'visible') {
-                    syncWithCloud({ silent: true });
-                }
-            }, 5000);
-            initPlayerView();
-            requestWakeLock();
-            if ('speechSynthesis' in window) {
-                window.speechSynthesis.getVoices();
-                window.speechSynthesis.onvoiceschanged = () => {
-                    window.speechSynthesis.getVoices();
-                };
-            }
-        };
-
-        function goToAppSleep() {
-            document.getElementById('appSleepOverlay').classList.remove('hidden');
-        }
-
-        function wakeUpApp() {
-            document.getElementById('appSleepOverlay').classList.add('hidden');
-        }
-
-        async function toggleWakeLock() {
-            if (isWakeLockEnabled) {
-                if (wakeLock !== null) {
-                    try {
-                        await wakeLock.release();
-                        wakeLock = null;
-                    } catch (err) {
-                        console.error(err);
-                    }
-                }
-                isWakeLockEnabled = false;
-                document.getElementById('wakeLockStatus').innerText = "スリープ防止: 停止中";
-                document.getElementById('wakeLockToggleBtn').innerText = "💡常時点灯OFF";
-                document.getElementById('wakeLockToggleBtn').className = "px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold shadow whitespace-nowrap";
-                document.getElementById('wakeLockBadge').className = "bg-slate-700 text-slate-300 p-1.5 rounded-lg font-black text-xs shrink-0";
-                showToast('スリープ防止をOFFにしました');
-            } else {
-                isWakeLockEnabled = true;
-                await requestWakeLock();
-                document.getElementById('wakeLockToggleBtn').innerText = "💡常時点灯ON";
-                document.getElementById('wakeLockToggleBtn').className = "px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold shadow whitespace-nowrap";
-                document.getElementById('wakeLockBadge').className = "bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0";
-                showToast('スリープ防止をONにしました');
-            }
-        }
-
-        async function requestWakeLock() {
-            if (!isWakeLockEnabled) return;
-            if ('wakeLock' in navigator) {
-                try {
-                    wakeLock = await navigator.wakeLock.request('screen');
-                    document.getElementById('wakeLockStatus').innerText = "スリープ防止: 有効";
-                    
-                    document.addEventListener('visibilitychange', async () => {
-                        if (isWakeLockEnabled && wakeLock !== null && document.visibilityState === 'visible') {
-                            wakeLock = await navigator.wakeLock.request('screen');
-                        }
-                        if (assignedName && document.visibilityState === 'visible') {
-                            syncWithCloud({ silent: true });
-                        }
-                    });
-                } catch (err) {
-                    console.error(`${err.name}, ${err.message}`);
-                    document.getElementById('wakeLockStatus').innerText = "スリープ防止: 非対応/解除";
-                }
-            } else {
-                document.getElementById('wakeLockStatus').innerText = "スリープ防止: 非対応ブラウザ";
-            }
-        }
-
-        function isAdmin() {
-            return assignedName === "管理者" || assignedName === "本部";
-        }
-
-        function toggleScreenLock() {
-            const overlay = document.getElementById('screenLockOverlay');
-            overlay.classList.toggle('hidden');
-            if (!overlay.classList.contains('hidden')) {
-                showToast('画面をロックしました');
-            } else {
-                showToast('ロックを解除しました');
-            }
-        }
-
-        async function initPlayerView() {
-            if (!assignedName) {
-                document.getElementById('nameSetupSection').classList.remove('hidden');
-                document.getElementById('mainSection').classList.add('hidden');
-            } else {
-                document.getElementById('nameSetupSection').classList.add('hidden');
-                document.getElementById('mainSection').classList.remove('hidden');
-                document.getElementById('assignedParticipantName').innerText = assignedName;
-
-                const clearBtn = document.getElementById('adminClearBtn');
-                const scheduleControls = document.getElementById('adminScheduleControls');
-                const rankingSpeakBtn = document.getElementById('rankingSpeakNowBtn');
-                const rankingVoiceStatus = document.getElementById('rankingVoiceStatus');
-
-                if (isAdmin()) {
-                    clearBtn.classList.remove('hidden');
-                    scheduleControls.classList.remove('hidden');
-                    if (rankingSpeakBtn) rankingSpeakBtn.classList.remove('hidden');
-                    if (rankingVoiceStatus) rankingVoiceStatus.classList.remove('hidden');
-                } else {
-                    clearBtn.classList.add('hidden');
-                    scheduleControls.classList.add('hidden');
-                    if (rankingSpeakBtn) rankingSpeakBtn.classList.add('hidden');
-                    if (rankingVoiceStatus) rankingVoiceStatus.classList.add('hidden');
-                }
-
-                applyFontScaleGuard();
-                updateScheduleUI();
-                ensureAssignedInCloud();
-                updateUI();
-                await syncWithCloud();
-            }
-        }
-
-        function ensureAssignedInCloud() {
-            if (!assignedName) return;
-            let p = tournamentData.participants.find(item => item.name === assignedName);
-            if (!p) {
-                tournamentData.participants.push({
-                    name: assignedName,
-                    counts: { male: 0, female: 0, unknown: 0 }
-                });
-                saveLocalParticipants(tournamentData.participants);
-                saveToCloud();
-            } else {
-                p.counts = normalizeCounts(p.counts);
-            }
-        }
-
-        function getMyParticipant() {
-            let p = tournamentData.participants.find(item => item.name === assignedName);
-            if (!p) {
-                p = { name: assignedName, counts: { male: 0, female: 0, unknown: 0 } };
-                tournamentData.participants.push(p);
-            } else {
-                p.counts = normalizeCounts(p.counts);
-            }
-            return p;
-        }
-
-        function mergeParticipantsWithLocal(remoteList) {
-            const localList = loadLocalParticipants();
-            const map = new Map();
-
-            (Array.isArray(remoteList) ? remoteList : []).forEach((item) => {
-                const norm = normalizeParticipantEntry(item);
-                if (!norm) return;
-                map.set(norm.name, norm);
-            });
-
-            localList.forEach((localItem) => {
-                const existing = map.get(localItem.name);
-                if (!existing) {
-                    map.set(localItem.name, localItem);
-                    return;
-                }
-                const localTotal = getTotalCount(localItem);
-                const remoteTotal = getTotalCount(existing);
-                if (localTotal > remoteTotal) {
-                    map.set(localItem.name, {
-                        name: localItem.name,
-                        counts: normalizeCounts(localItem.counts)
-                    });
-                }
-            });
-
-            if (assignedName && !map.has(assignedName)) {
-                map.set(assignedName, {
-                    name: assignedName,
-                    counts: { male: 0, female: 0, unknown: 0 }
-                });
-            }
-
-            return Array.from(map.values());
-        }
-
-        function extractRemoteSchedule(data) {
-            if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-            if (data.schedule && typeof data.schedule === 'object') {
-                return data.schedule;
-            }
-            if ('phase' in data || 'startTime' in data || 'endTime' in data || 'scheduleStartTime' in data) {
-                return data;
-            }
-            return null;
-        }
-
-        async function syncWithCloud(options = {}) {
-            const silent = Boolean(options.silent);
-            if (!assignedName) return;
-            if (!silent) showToast('同期中...');
-            try {
-                const sep = GAS_API_URL.includes('?') ? '&' : '?';
-                const response = await fetch(`${GAS_API_URL}${sep}t=${Date.now()}`, { cache: 'no-store' });
-                const data = await response.json();
-
-                const remoteSched = extractRemoteSchedule(data);
-                if (remoteSched) {
-                    applyScheduleSnapshot(remoteSched, { announce: true });
-                }
-
-                const list = Array.isArray(data)
-                    ? data
-                    : (data && Array.isArray(data.participants) ? data.participants : null);
-
-                if (list) {
-                    const clearedAt = Number(localStorage.getItem(LOCAL_CLEARED_AT_KEY) || 0);
-                    const isRecentClear = clearedAt > 0 && (Date.now() - clearedAt < 10000);
-                    if (!isRecentClear) {
-                        tournamentData.participants = mergeParticipantsWithLocal(list);
-                        saveLocalParticipants(tournamentData.participants);
-                    }
-                }
-                ensureAssignedInCloud();
-                updateUI();
-                if (!silent) showToast('同期完了');
-            } catch (err) {
-                console.error("同期エラー:", err);
-                ensureAssignedInCloud();
-                updateUI();
-                if (!silent) showToast('ローカルデータ表示中（通信エラー）');
-            }
-        }
-
-        function saveToCloud() {
-            if (!assignedName) return Promise.resolve();
-            saveLocalParticipants(tournamentData.participants);
-            const payload = JSON.stringify({
-                participants: tournamentData.participants,
-                schedule: getCurrentScheduleSnapshot()
-            });
-
-            const task = pendingCloudSavePromise.catch(() => {}).then(async () => {
-                try {
-                    await fetch(GAS_API_URL, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: payload
-                    });
-                } catch (err) {
-                    console.error("保存エラー:", err);
-                }
-            });
-
-            pendingCloudSavePromise = task;
-            return task;
-        }
-
-        function incrementCount() {
-            if (!assignedName) {
-                showToast('選手名を設定してください');
-                return;
-            }
-            if (!isTournamentRunning()) {
-                updateCounterLockUI();
-                showToast(getBlockedReasonText());
-                return;
-            }
-            const p = getMyParticipant();
-            p.counts.unknown = (p.counts.unknown || 0) + 1;
-            const total = getTotalCount(p);
-            localStorage.removeItem(LOCAL_CLEARED_AT_KEY);
-            saveLocalParticipants(tournamentData.participants);
-            saveToCloud();
-            updateUI();
             speakTanagoForTotal(total);
-            if (total >= 100 && total % 100 === 0) {
-                launchFireworksForCount(total);
-            }
-            if ('vibrate' in navigator) navigator.vibrate(30);
-        }
-
-        function decrementCount() {
-            if (!assignedName) return;
-            if (!isTournamentRunning()) {
-                updateCounterLockUI();
-                showToast(getBlockedReasonText());
-                return;
-            }
-            const p = getMyParticipant();
-            if ((p.counts.unknown || 0) > 0) {
-                p.counts.unknown--;
-            } else if ((p.counts.female || 0) > 0) {
-                p.counts.female--;
-            } else if ((p.counts.male || 0) > 0) {
-                p.counts.male--;
-            } else {
-                return;
-            }
-            saveLocalParticipants(tournamentData.participants);
-            saveToCloud();
+            triggerVibration();
             updateUI();
-            if ('vibrate' in navigator) navigator.vibrate(30);
+            saveStateToStorage();
         }
 
-        function getTotalCount(p) {
-            if (!p || !p.counts) return 0;
-            return (Number(p.counts.male) || 0) + (Number(p.counts.female) || 0) + (Number(p.counts.unknown) || 0);
+        function incrementAny() {
+            incrementCategory('any');
+        }
+
+        function decrementCounter() {
+            if (actionHistory.length === 0) return;
+            const last = actionHistory.pop();
+            if (counts[last.category] > 0) counts[last.category]--;
+            if (hourlyCounts[last.hourKey] && hourlyCounts[last.hourKey][last.category] > 0) {
+                hourlyCounts[last.hourKey][last.category]--;
+            }
+            triggerVibration();
+            updateUI();
+            saveStateToStorage();
+            showToast('直近のカウントを1減らしました');
+        }
+
+        function getTotalCount() {
+            return (Number(counts.male) || 0) + (Number(counts.female) || 0) + (Number(counts.other) || 0) + (Number(counts.any) || 0);
         }
 
         function updateUI() {
-            if (!assignedName) return;
-            const p = getMyParticipant();
-            document.getElementById('activeTotalDisplay').innerText = getTotalCount(p);
-            updateCounterLockUI();
+            const m = Number(counts.male) || 0;
+            const f = Number(counts.female) || 0;
+            const o = Number(counts.other) || 0;
+            const a = Number(counts.any) || 0;
+            const total = m + f + o + a;
+
+            document.getElementById('maleCountBadge').innerText = String(m).padStart(3, '0');
+            document.getElementById('femaleCountBadge').innerText = String(f).padStart(3, '0');
+            document.getElementById('otherCountBadge').innerText = String(o).padStart(3, '0');
+            document.getElementById('subMaleNum').innerText = m;
+            document.getElementById('subFemaleNum').innerText = f;
+            document.getElementById('subOtherNum').innerText = o;
+            document.getElementById('giantCountNumber').innerText = String(total).padStart(3, '0');
+            calculateCatchRate();
         }
 
-        function renderRankingRows() {
-            const container = document.getElementById('rankingList');
-            const sorted = getSortedRankingList();
+        function toggleTimer() { isTimerRunning ? pauseTimer() : startTimer(true, false); }
 
-            if (sorted.length === 0) {
-                container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">データがありません</div>`;
+        function startTimer(playStartSound = true, isRestore = false) {
+            if (isTimerRunning) return;
+            if (playStartSound && !isRestore) playSoundKey('start', false, 'スタートします', 'normal');
+
+            const now = Date.now();
+            if (!firstActionRealTime) firstActionRealTime = now;
+            if (!isRestore && pauseStartTimestamp) {
+                totalPauseDurationMs += (now - pauseStartTimestamp);
+                pauseStartTimestamp = null;
+            }
+            lastTickTimestamp = now;
+            isTimerRunning = true;
+            document.getElementById('startTimerBtn').innerText = '一時停止';
+
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                const currentNow = Date.now();
+                if (lastTickTimestamp) {
+                    const deltaSec = Math.floor((currentNow - lastTickTimestamp) / 1000);
+                    if (deltaSec >= 1) {
+                        secondsElapsed += deltaSec;
+                        lastTickTimestamp += deltaSec * 1000;
+                    }
+                } else {
+                    lastTickTimestamp = currentNow;
+                }
+                updateTimerDisplay();
+                calculateCatchRate();
+
+                if (secondsElapsed >= 7200 && !hasAlerted2Hours) {
+                    hasAlerted2Hours = true;
+                    speakText("経過時間が2時間になりました。そろそろ休憩をとりましょう", true);
+                    showToast("経過2時間：休憩をとりましょう");
+                }
+                saveStateToStorage();
+            }, 1000);
+
+            saveStateToStorage();
+        }
+
+        function pauseTimer() {
+            if (!isTimerRunning) return;
+            isTimerRunning = false;
+            pauseStartTimestamp = Date.now();
+            lastTickTimestamp = null;
+            clearInterval(timerInterval);
+            document.getElementById('startTimerBtn').innerText = '再開';
+            saveStateToStorage();
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            isTimerRunning = false;
+            secondsElapsed = 0;
+            lastTickTimestamp = null;
+            firstActionRealTime = null;
+            pauseStartTimestamp = null;
+            totalPauseDurationMs = 0;
+            hasAlerted2Hours = false;
+            hourlyCounts = {};
+            actionHistory = [];
+            document.getElementById('startTimerBtn').innerText = '開始';
+            updateTimerDisplay();
+            calculateCatchRate();
+            saveStateToStorage();
+        }
+
+        function updateTimerDisplay() {
+            const hrs = Math.floor(secondsElapsed / 3600).toString().padStart(2, '0');
+            const mins = Math.floor((secondsElapsed % 3600) / 60).toString().padStart(2, '0');
+            const secs = (secondsElapsed % 60).toString().padStart(2, '0');
+            document.getElementById('timerDisplay').innerText = `${hrs}:${mins}:${secs}`;
+        }
+
+        function calculateCatchRate() {
+            const total = getTotalCount();
+            if (secondsElapsed <= 0 || total === 0) {
+                document.getElementById('catchRateDisplay').innerText = "0.0";
+                return;
+            }
+            document.getElementById('catchRateDisplay').innerText = (total / (secondsElapsed / 3600)).toFixed(1);
+        }
+
+        function toggleVoice() {
+            voiceEnabled = !voiceEnabled;
+            const btn = document.getElementById('voiceToggleBtn');
+            btn.className = `px-2 py-1 rounded-lg text-[10px] font-bold transition whitespace-nowrap ${voiceEnabled ? 'bg-slate-800 hover:bg-slate-700 text-emerald-400' : 'bg-slate-800 text-slate-500'}`;
+            btn.innerText = voiceEnabled ? "音声:ON" : "音声:OFF";
+            if (!voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+            showToast(voiceEnabled ? "音声読み上げ：ON" : "音声読み上げ：OFF");
+        }
+
+        function toggleVibration() {
+            vibrationEnabled = !vibrationEnabled;
+            const btn = document.getElementById('vibrateToggleBtn');
+            btn.className = `px-2 py-1 rounded-lg text-[10px] font-bold transition whitespace-nowrap ${vibrationEnabled ? 'bg-slate-800 hover:bg-slate-700 text-emerald-400' : 'bg-slate-800 text-slate-500'}`;
+            btn.innerText = vibrationEnabled ? "振動:ON" : "振動:OFF";
+            showToast(vibrationEnabled ? "バイブレーション：ON" : "バイブレーション：OFF");
+        }
+
+        function confirmResetAll() {
+            if (confirm('現在のカウントとタイマーをすべてリセットしますか？（履歴ログは消えません）')) {
+                counts = { male: 0, female: 0, other: 0, any: 0 };
+                resetTimer();
+                updateUI();
+                showToast('カウントをリセットしました');
+            }
+        }
+
+        function getDayKey(dateObj = new Date()) {
+            return `${dateObj.getFullYear()}/${String(dateObj.getMonth() + 1).padStart(2, '0')}/${String(dateObj.getDate()).padStart(2, '0')}`;
+        }
+
+        function saveCurrentSession() {
+            const total = getTotalCount();
+            if (total === 0) { showToast('カウントが0のため保存できません'); return; }
+
+            const location = document.getElementById('locationInput').value.trim() || '未設定ポイント';
+            const species = document.getElementById('speciesSelect').value;
+            const timerText = document.getElementById('timerDisplay').innerText;
+            const rateText = document.getElementById('catchRateDisplay').innerText;
+            const now = new Date();
+            const dayKey = getDayKey(now);
+            const dateStr = `${dayKey} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            const logs = getLogsFromStorage();
+            const existingIndex = logs.findIndex((item) => (item.dayKey || String(item.date || '').slice(0, 10)) === dayKey);
+
+            const entry = {
+                id: existingIndex >= 0 ? logs[existingIndex].id : Date.now(),
+                dayKey,
+                date: dateStr,
+                location,
+                species,
+                total,
+                counts: { ...counts },
+                hourlyCounts: JSON.parse(JSON.stringify(hourlyCounts)),
+                elapsed: timerText,
+                rate: rateText
+            };
+
+            if (existingIndex >= 0) {
+                logs.splice(existingIndex, 1);
+                logs.unshift(entry);
+                localStorage.setItem('tanago_m4a_logs_v1', JSON.stringify(logs));
+                showToast('その日の履歴を最新の状態に更新しました');
                 return;
             }
 
-            container.innerHTML = sorted.map((p, index) => {
-                const total = getTotalCount(p);
-                const rankClass = index === 0 ? 'text-amber-400 font-black' : index === 1 ? 'text-slate-300 font-bold' : index === 2 ? 'text-amber-700 font-bold' : 'text-slate-400';
-                const isMe = p.name === assignedName;
+            logs.unshift(entry);
+            localStorage.setItem('tanago_m4a_logs_v1', JSON.stringify(logs));
+            showToast('釣果ログに保存しました');
+        }
+
+        function getLogsFromStorage() {
+            try {
+                const raw = localStorage.getItem('tanago_m4a_logs_v1');
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) { return []; }
+        }
+
+        function openHistoryModal() {
+            renderHistoryList();
+            document.getElementById('historyModal').classList.remove('hidden');
+        }
+
+        function closeHistoryModal() {
+            document.getElementById('historyModal').classList.add('hidden');
+        }
+
+        function renderHistoryList() {
+            const container = document.getElementById('historyList');
+            const logs = getLogsFromStorage();
+
+            if (logs.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">保存された釣果ログはありません</div>`;
+                return;
+            }
+
+            container.innerHTML = logs.map((log) => {
+                const c = log.counts || { male: 0, female: 0, other: 0, any: 0 };
+                const hoursEntries = Object.entries(log.hourlyCounts || {});
+                const hourlyHtml = hoursEntries.length > 0
+                    ? `<div class="mt-2 pt-2 border-t border-slate-800/80 space-y-1 text-[10px] text-slate-400">
+                        ${hoursEntries.map(([hk, hc]) => {
+                            const hSum = (Number(hc.male) || 0) + (Number(hc.female) || 0) + (Number(hc.other) || 0) + (Number(hc.any) || 0);
+                            return `<div class="flex justify-between"><span>${escapeHtml(hk)}</span><span class="font-mono text-slate-300">${hSum}匹 (♂${hc.male || 0}/♀${hc.female || 0}/他${hc.other || 0}/単${hc.any || 0})</span></div>`;
+                        }).join('')}
+                       </div>`
+                    : '';
+
                 return `
-                    <div class="bg-slate-950 border ${isMe ? 'border-emerald-700/70' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between text-xs">
-                        <div class="flex items-center space-x-3 min-w-0">
-                            <span class="text-base w-6 text-center shrink-0 ${rankClass}">#${index + 1}</span>
-                            <div class="font-bold text-slate-200 text-sm truncate">${escapeHtml(p.name)}</div>
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] text-slate-400 font-mono">${escapeHtml(log.date)}</span>
+                            <button onclick="deleteLog(${log.id})" class="text-[10px] text-rose-400 hover:text-rose-300 font-bold">削除</button>
                         </div>
-                        <div class="text-right shrink-0">
-                            <span class="text-lg font-black text-emerald-400">${total}</span><span class="text-slate-400 text-[10px]"> 匹</span>
+                        <div class="font-bold text-slate-100 text-sm">${escapeHtml(log.location)} <span class="text-xs font-semibold text-emerald-400">(${escapeHtml(log.species)})</span></div>
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-amber-400 font-black text-base">${log.total} <span class="text-xs font-normal text-slate-400">匹</span></span>
+                            <span class="text-[11px] text-slate-300 font-mono">♂${c.male || 0} / ♀${c.female || 0} / 他${c.other || 0} / 単${c.any || 0}</span>
                         </div>
+                        <div class="text-[10px] text-slate-400 font-mono">時間: ${escapeHtml(log.elapsed || '00:00:00')} / 時速: ${escapeHtml(log.rate || '0.0')}匹/h</div>
+                        ${hourlyHtml}
                     </div>
                 `;
             }).join('');
+        }
+
+        function deleteLog(id) {
+            if (!confirm('この釣果ログを削除しますか？')) return;
+            const logs = getLogsFromStorage().filter(item => item.id !== id);
+            localStorage.setItem('tanago_m4a_logs_v1', JSON.stringify(logs));
+            renderHistoryList();
+            showToast('ログを削除しました');
+        }
+
+        function clearAllLogs() {
+            const logs = getLogsFromStorage();
+            if (logs.length === 0) { showToast('削除するログがありません'); return; }
+            if (!confirm('保存済みの釣果ログをすべて削除しますか？')) return;
+            localStorage.removeItem('tanago_m4a_logs_v1');
+            renderHistoryList();
+            showToast('すべてのログを削除しました');
+        }
+
+        function exportLogsCSV() {
+            const logs = getLogsFromStorage();
+            if (logs.length === 0) { showToast('書き出すログがありません'); return; }
+            const headers = ['日時', 'ポイント名', '魚種', '合計', '♂', '♀', 'その他', '単独', '経過時間', '時速(匹/h)'];
+            const rows = logs.map(l => {
+                const c = l.counts || {};
+                return [
+                    l.date, l.location, l.species, l.total,
+                    c.male || 0, c.female || 0, c.other || 0, c.any || 0,
+                    l.elapsed || '00:00:00', l.rate || '0.0'
+                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+            });
+            const bom = '\uFEFF';
+            const blob = new Blob([bom + [headers.join(','), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tanago_m4a_logs_${Date.now()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('CSVをダウンロードしました');
+        }
+
+        function saveStateToStorage() {
+            try {
+                localStorage.setItem('tanago_m4a_state_v1', JSON.stringify({
+                    counts, hourlyCounts, actionHistory,
+                    secondsElapsed, isTimerRunning, lastTickTimestamp,
+                    firstActionRealTime, pauseStartTimestamp, totalPauseDurationMs,
+                    hasAlerted2Hours,
+                    location: document.getElementById('locationInput').value,
+                    species: document.getElementById('speciesSelect').value
+                }));
+            } catch (e) {}
+        }
+
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem('tanago_m4a_state_v1');
+                if (!raw) return;
+                const state = JSON.parse(raw);
+                if (state.counts) counts = { ...counts, ...state.counts };
+                if (state.hourlyCounts) hourlyCounts = state.hourlyCounts;
+                if (Array.isArray(state.actionHistory)) actionHistory = state.actionHistory;
+                secondsElapsed = Number(state.secondsElapsed) || 0;
+                lastTickTimestamp = state.lastTickTimestamp || null;
+                firstActionRealTime = state.firstActionRealTime || null;
+                pauseStartTimestamp = state.pauseStartTimestamp || null;
+                totalPauseDurationMs = Number(state.totalPauseDurationMs) || 0;
+                hasAlerted2Hours = Boolean(state.hasAlerted2Hours);
+                isTimerRunning = Boolean(state.isTimerRunning);
+
+                if (typeof state.location === 'string') document.getElementById('locationInput').value = state.location;
+                if (typeof state.species === 'string') document.getElementById('speciesSelect').value = state.species;
+
+                if (!isTimerRunning && secondsElapsed > 0) {
+                    document.getElementById('startTimerBtn').innerText = '再開';
+                }
+            } catch (e) {}
         }
 
         function escapeHtml(str) {
@@ -2318,71 +1323,15 @@
                 .replace(/"/g, '&quot;');
         }
 
-        async function refreshRankingNow() {
-            await pendingCloudSavePromise.catch(() => {});
-            await syncWithCloud({ silent: false });
-            renderRankingRows();
-        }
-
-        async function openRankingModal() {
-            if (!assignedName) {
-                showToast('先に選手名を入力してください');
-                return;
-            }
-            ensureAssignedInCloud();
-            saveLocalParticipants(tournamentData.participants);
-            renderRankingRows();
-            document.getElementById('rankingModal').classList.remove('hidden');
-
-            if (isAdmin()) {
-                speakRankingNow(false);
-            }
-
-            await pendingCloudSavePromise.catch(() => {});
-            await new Promise(resolve => setTimeout(resolve, 450));
-            await syncWithCloud({ silent: true });
-            renderRankingRows();
-        }
-
-        function closeRankingModal() {
-            speechQueue.length = 0;
-            isSpeakingRanking = false;
-            if ('speechSynthesis' in window) {
-                window.speechSynthesis.cancel();
-            }
-            document.getElementById('rankingModal').classList.add('hidden');
-        }
-
-        async function clearCloudSpreadsheet() {
-            if (!isAdmin()) {
-                alert("権限がありません");
-                return;
-            }
-            if (!confirm("本当にスプレッドシートの全データを初期化しますか？")) return;
-            try {
-                await fetch(GAS_API_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: "clear" })
-                });
-                localStorage.setItem(LOCAL_CLEARED_AT_KEY, String(Date.now()));
-                tournamentData.participants = [];
-                saveLocalParticipants([]);
-                ensureAssignedInCloud();
-                updateUI();
-                showToast('初期化しました');
-            } catch (err) {
-                showToast('初期化失敗');
-            }
-        }
-
         function showToast(msg) {
             const t = document.getElementById('toast');
             document.getElementById('toastMsg').innerText = msg;
             t.classList.remove('opacity-0');
             t.classList.add('opacity-100');
-            setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0'); }, 1500);
+            setTimeout(() => {
+                t.classList.remove('opacity-100');
+                t.classList.add('opacity-0');
+            }, 1500);
         }
     </script>
 </body>
