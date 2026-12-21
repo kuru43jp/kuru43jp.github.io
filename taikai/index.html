@@ -68,9 +68,38 @@
         .pulse-effect {
             animation: pulse-ring 3s infinite ease-in-out;
         }
+        @keyframes fw-shake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-3px, 2px); }
+            40% { transform: translate(3px, -2px); }
+            60% { transform: translate(-2px, -2px); }
+            80% { transform: translate(2px, 3px); }
+        }
+        .fw-shake-active {
+            animation: fw-shake 0.32s ease-in-out;
+        }
+        @keyframes banner-pop {
+            0% { transform: translate(-50%, -20px) scale(0.75); opacity: 0; }
+            18% { transform: translate(-50%, 0) scale(1.08); opacity: 1; }
+            82% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -12px) scale(0.95); opacity: 0; }
+        }
+        .fw-banner-anim {
+            animation: banner-pop 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
     </style>
 </head>
 <body id="appBody" class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white relative">
+
+    <!-- 花火アニメーション用フルスクリーンCanvas -->
+    <canvas id="fireworksCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-40 hidden"></canvas>
+
+    <!-- 100匹達成祝いバナー -->
+    <div id="fireworksBanner" class="fixed top-16 left-1/2 transform -translate-x-1/2 z-40 pointer-events-none hidden">
+        <div id="fireworksBannerBox" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-black text-sm shadow-[0_0_25px_rgba(251,191,36,0.75)] border-2 border-white/80 whitespace-nowrap text-center">
+            🎆 100匹（1束）達成！ 🎆
+        </div>
+    </div>
 
     <!-- 画面ロック中のオーバーレイ -->
     <div id="screenLockOverlay" class="fixed inset-0 bg-slate-950/90 z-50 flex flex-col items-center justify-center hidden backdrop-blur-sm p-6 text-center">
@@ -178,6 +207,12 @@
                             <button onclick="openScheduleModal()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2 py-1 rounded font-bold whitespace-nowrap">
                                 🕒 時刻設定
                             </button>
+                            <button onclick="openManualEntryModal()" class="text-[10px] bg-sky-950 hover:bg-sky-900 border border-sky-700/60 text-sky-300 px-2 py-1 rounded font-bold whitespace-nowrap">
+                                ＋ 手動登録
+                            </button>
+                            <button onclick="testNextFireworksTier()" class="text-[10px] bg-indigo-950 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-300 px-2 py-1 rounded font-bold whitespace-nowrap">
+                                🎆 花火テスト
+                            </button>
                         </div>
                         <div class="flex items-center space-x-1 flex-wrap gap-1">
                             <button id="adminStartBtn" onclick="manualStartTournament()" class="btn-active bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow whitespace-nowrap">
@@ -230,6 +265,36 @@
         </div>
     </main>
 
+    <!-- 管理者用：手動釣果登録モーダル（携帯を忘れた人向け） -->
+    <div id="manualEntryModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xs p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h2 class="font-bold text-slate-100 text-sm">📝 釣果の手動登録・修正</h2>
+                <button onclick="closeManualEntryModal()" class="text-slate-400 hover:text-white text-base px-1">✕</button>
+            </div>
+            <form onsubmit="submitManualEntry(event)" class="space-y-3 text-xs">
+                <p class="text-[11px] text-slate-400 leading-relaxed">
+                    携帯を忘れた参加者の名前と釣果数（匹）を入力してください。同じ名前がある場合は上書き更新されます。
+                </p>
+                <div>
+                    <label for="manualPlayerName" class="block text-slate-300 font-bold mb-1">参加者名</label>
+                    <input type="text" id="manualPlayerName" required placeholder="例: 鈴木一郎"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-sky-500">
+                </div>
+                <div>
+                    <label for="manualPlayerCount" class="block text-slate-300 font-bold mb-1">釣果数（匹）</label>
+                    <input type="number" id="manualPlayerCount" required min="0" step="1" value="0"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 font-mono focus:outline-none focus:border-sky-500">
+                </div>
+                <p id="manualEntryError" class="text-[11px] text-rose-400 font-bold hidden"></p>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="closeManualEntryModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs">キャンセル</button>
+                    <button type="submit" class="bg-sky-600 hover:bg-sky-500 text-white font-bold py-2.5 rounded-xl text-xs shadow">登録して反映</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- 大会開始・終了時刻設定モーダル -->
     <div id="scheduleModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xs p-5 shadow-2xl space-y-4">
@@ -264,7 +329,8 @@
                     <p id="rankingVoiceStatus" class="text-[10px] text-emerald-400 hidden">上位3位を音声案内（今すぐボタンで再生）</p>
                 </div>
                 <div class="flex items-center space-x-1 shrink-0">
-                    <button id="rankingSpeakNowBtn" onclick="speakRankingNow(true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold hidden">🔊 今すぐ</button>
+                    <button id="rankingManualAddBtn" onclick="openManualEntryModal()" class="text-[10px] bg-sky-950/80 border border-sky-700/60 text-sky-300 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">＋ 手動登録</button>
+                    <button id="rankingSpeakNowBtn" onclick="speakRankingNow(true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">🔊 今すぐ</button>
                     <button onclick="closeRankingModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
                 </div>
             </div>
@@ -299,6 +365,392 @@
         let lastCountdownSecSpoken = 999;
         const speechQueue = [];
         let isDrainingSpeechQueue = false;
+
+        // ============================================================
+        // 100匹単位の段階的グレードアップ花火エンジン
+        // ============================================================
+        const fwCanvas = document.getElementById('fireworksCanvas');
+        const fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
+        let fwRockets = [];
+        let fwParticles = [];
+        let fwFlashAlpha = 0;
+        let fwAnimFrameId = null;
+        let fwLaunchTimers = [];
+        let fwTestTier = 1;
+
+        function resizeFireworksCanvas() {
+            if (!fwCanvas) return;
+            fwCanvas.width = window.innerWidth;
+            fwCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeFireworksCanvas);
+
+        function getFireworksConfig(sokuTier) {
+            const tier = Math.max(1, Math.min(8, Math.floor(sokuTier)));
+            if (tier === 1) {
+                return {
+                    tier,
+                    rockets: 5,
+                    intervalMs: 260,
+                    particlesPerBurst: 55,
+                    burstRadiusScale: 1.0,
+                    doubleRingRatio: 0.0,
+                    flashIntensity: 0.08,
+                    shake: false,
+                    trailLength: 6,
+                    palettes: [
+                        ['#34d399', '#6ee7b7', '#fde047'],
+                        ['#fbbf24', '#fef08a', '#ffffff'],
+                        ['#38bdf8', '#bae6fd', '#fde047']
+                    ],
+                    bannerClass: 'from-emerald-400 via-amber-300 to-emerald-400 text-slate-950'
+                };
+            }
+            if (tier === 2) {
+                return {
+                    tier,
+                    rockets: 9,
+                    intervalMs: 210,
+                    particlesPerBurst: 80,
+                    burstRadiusScale: 1.2,
+                    doubleRingRatio: 0.45,
+                    flashIntensity: 0.14,
+                    shake: false,
+                    trailLength: 8,
+                    palettes: [
+                        ['#fbbf24', '#f59e0b', '#fef08a', '#ffffff'],
+                        ['#34d399', '#2dd4bf', '#a7f3d0', '#fde047'],
+                        ['#fb7185', '#fda4af', '#fef08a'],
+                        ['#60a5fa', '#93c5fd', '#ffffff']
+                    ],
+                    bannerClass: 'from-amber-400 via-yellow-300 to-amber-500 text-slate-950'
+                };
+            }
+            if (tier === 3) {
+                return {
+                    tier,
+                    rockets: 14,
+                    intervalMs: 165,
+                    particlesPerBurst: 105,
+                    burstRadiusScale: 1.38,
+                    doubleRingRatio: 0.7,
+                    flashIntensity: 0.22,
+                    shake: true,
+                    trailLength: 10,
+                    palettes: [
+                        ['#f43f5e', '#fb7185', '#fde047', '#ffffff'],
+                        ['#f59e0b', '#fbbf24', '#fef08a', '#34d399'],
+                        ['#a855f7', '#e879f9', '#f0abfc', '#ffffff'],
+                        ['#06b6d4', '#38bdf8', '#bae6fd', '#fde047']
+                    ],
+                    bannerClass: 'from-rose-500 via-amber-400 to-rose-500 text-white'
+                };
+            }
+            if (tier === 4) {
+                return {
+                    tier,
+                    rockets: 20,
+                    intervalMs: 130,
+                    particlesPerBurst: 130,
+                    burstRadiusScale: 1.55,
+                    doubleRingRatio: 0.85,
+                    flashIntensity: 0.30,
+                    shake: true,
+                    trailLength: 12,
+                    palettes: [
+                        ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'],
+                        ['#fde047', '#facc15', '#ffffff', '#fb923c'],
+                        ['#ec4899', '#f472b6', '#38bdf8', '#a7f3d0'],
+                        ['#10b981', '#fbbf24', '#f43f5e', '#ffffff']
+                    ],
+                    bannerClass: 'from-fuchsia-500 via-amber-400 to-cyan-400 text-slate-950'
+                };
+            }
+            const extra = (tier - 5) * 4;
+            return {
+                tier,
+                rockets: 28 + extra,
+                intervalMs: 100,
+                particlesPerBurst: 160,
+                burstRadiusScale: 1.75,
+                doubleRingRatio: 1.0,
+                flashIntensity: 0.38,
+                shake: true,
+                trailLength: 14,
+                palettes: [
+                    ['#fde047', '#fbbf24', '#f59e0b', '#ffffff', '#fef9c3'],
+                    ['#f43f5e', '#fb923c', '#fde047', '#34d399', '#38bdf8', '#c084fc'],
+                    ['#ffffff', '#fde047', '#38bdf8', '#f472b6'],
+                    ['#fbbf24', '#ef4444', '#10b981', '#ffffff']
+                ],
+                bannerClass: 'from-amber-300 via-white to-amber-400 text-slate-950'
+            };
+        }
+
+        function triggerBodyShake() {
+            const body = document.getElementById('appBody');
+            if (!body) return;
+            body.classList.remove('fw-shake-active');
+            void body.offsetWidth;
+            body.classList.add('fw-shake-active');
+        }
+
+        function showFireworksBanner(totalCount, sokuTier, cfg) {
+            const banner = document.getElementById('fireworksBanner');
+            const box = document.getElementById('fireworksBannerBox');
+            if (!banner || !box) return;
+
+            const stars = '✨'.repeat(Math.min(5, sokuTier));
+            const crown = sokuTier >= 5 ? '👑 ' : sokuTier >= 3 ? '🔥 ' : '🎆 ';
+            box.className = `px-5 py-2.5 rounded-2xl bg-gradient-to-r ${cfg.bannerClass} font-black text-sm shadow-[0_0_30px_rgba(251,191,36,0.85)] border-2 border-white whitespace-nowrap text-center`;
+            box.innerText = `${crown}${totalCount}匹（${sokuTier}束）達成！ ${stars}`;
+
+            banner.classList.remove('hidden', 'fw-banner-anim');
+            void banner.offsetWidth;
+            banner.classList.add('fw-banner-anim');
+        }
+
+        function spawnRocket(cfg, isFinaleSalvo = false) {
+            if (!fwCanvas) return;
+            const w = fwCanvas.width;
+            const h = fwCanvas.height;
+            const startX = w * (0.15 + Math.random() * 0.7);
+            const targetX = startX + (Math.random() - 0.5) * (w * 0.25);
+            const targetY = h * (0.14 + Math.random() * 0.34);
+            const palette = cfg.palettes[Math.floor(Math.random() * cfg.palettes.length)];
+            const mainColor = palette[0];
+
+            fwRockets.push({
+                x: startX,
+                y: h + 10,
+                targetX,
+                targetY,
+                vx: (targetX - startX) / 28,
+                vy: (targetY - (h + 10)) / 28,
+                life: 0,
+                maxLife: 26 + Math.floor(Math.random() * 8),
+                color: mainColor,
+                palette,
+                trail: [],
+                isFinaleSalvo
+            });
+        }
+
+        function explodeRocket(rocket, cfg) {
+            const scale = cfg.burstRadiusScale * (rocket.isFinaleSalvo ? 1.2 : 1.0);
+            const count = Math.floor(cfg.particlesPerBurst * (rocket.isFinaleSalvo ? 1.25 : 1.0));
+            const isDouble = Math.random() < cfg.doubleRingRatio;
+            const hasSparkle = cfg.tier >= 2;
+
+            fwFlashAlpha = Math.max(fwFlashAlpha, cfg.flashIntensity * (rocket.isFinaleSalvo ? 1.3 : 1.0));
+            if (cfg.shake && (rocket.isFinaleSalvo || Math.random() < 0.35)) {
+                triggerBodyShake();
+            }
+
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.08;
+                const speed = (2.6 + Math.random() * 3.8) * scale;
+                const color = rocket.palette[Math.floor(Math.random() * rocket.palette.length)];
+                fwParticles.push({
+                    x: rocket.x,
+                    y: rocket.y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    alpha: 1,
+                    decay: 0.011 + Math.random() * 0.009,
+                    size: (1.8 + Math.random() * 1.8) * (cfg.tier >= 4 ? 1.2 : 1.0),
+                    color,
+                    gravity: 0.045,
+                    drag: 0.965,
+                    twinkle: hasSparkle && Math.random() < 0.55,
+                    trail: []
+                });
+            }
+
+            if (isDouble) {
+                const innerCount = Math.floor(count * 0.55);
+                const innerColor = rocket.palette[(rocket.palette.length - 1)] || '#ffffff';
+                for (let i = 0; i < innerCount; i++) {
+                    const angle = (Math.PI * 2 * i) / innerCount;
+                    const speed = (1.4 + Math.random() * 1.5) * scale;
+                    fwParticles.push({
+                        x: rocket.x,
+                        y: rocket.y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        alpha: 1,
+                        decay: 0.014 + Math.random() * 0.008,
+                        size: 2.0,
+                        color: innerColor,
+                        gravity: 0.035,
+                        drag: 0.96,
+                        twinkle: true,
+                        trail: []
+                    });
+                }
+            }
+
+            if (cfg.tier >= 3) {
+                for (let i = 0; i < 18; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * 1.8;
+                    fwParticles.push({
+                        x: rocket.x,
+                        y: rocket.y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        alpha: 1,
+                        decay: 0.03,
+                        size: 3.2,
+                        color: '#ffffff',
+                        gravity: 0.01,
+                        drag: 0.92,
+                        twinkle: false,
+                        trail: []
+                    });
+                }
+            }
+        }
+
+        function startFireworksLoop(cfg) {
+            if (!fwCanvas || !fwCtx) return;
+            if (fwAnimFrameId !== null) return;
+
+            const step = () => {
+                fwCtx.globalCompositeOperation = 'destination-out';
+                fwCtx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+                fwCtx.fillRect(0, 0, fwCanvas.width, fwCanvas.height);
+
+                fwCtx.globalCompositeOperation = 'lighter';
+
+                if (fwFlashAlpha > 0.005) {
+                    fwCtx.fillStyle = `rgba(255, 248, 220, ${fwFlashAlpha.toFixed(3)})`;
+                    fwCtx.fillRect(0, 0, fwCanvas.width, fwCanvas.height);
+                    fwFlashAlpha *= 0.84;
+                }
+
+                for (let i = fwRockets.length - 1; i >= 0; i--) {
+                    const r = fwRockets[i];
+                    r.trail.push({ x: r.x, y: r.y });
+                    if (r.trail.length > cfg.trailLength) r.trail.shift();
+
+                    r.x += r.vx;
+                    r.y += r.vy;
+                    r.vy *= 0.985;
+                    r.life++;
+
+                    for (let t = 0; t < r.trail.length; t++) {
+                        const pt = r.trail[t];
+                        const ratio = (t + 1) / r.trail.length;
+                        fwCtx.beginPath();
+                        fwCtx.arc(pt.x, pt.y, 2.2 * ratio, 0, Math.PI * 2);
+                        fwCtx.fillStyle = r.color;
+                        fwCtx.globalAlpha = ratio * 0.75;
+                        fwCtx.fill();
+                    }
+                    fwCtx.globalAlpha = 1;
+
+                    if (r.life >= r.maxLife || r.y <= r.targetY) {
+                        explodeRocket(r, cfg);
+                        fwRockets.splice(i, 1);
+                    }
+                }
+
+                for (let i = fwParticles.length - 1; i >= 0; i--) {
+                    const p = fwParticles[i];
+                    p.trail.push({ x: p.x, y: p.y });
+                    if (p.trail.length > 4) p.trail.shift();
+
+                    p.vx *= p.drag;
+                    p.vy = p.vy * p.drag + p.gravity;
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.alpha -= p.decay;
+
+                    if (p.alpha <= 0) {
+                        fwParticles.splice(i, 1);
+                        continue;
+                    }
+
+                    const flicker = p.twinkle ? (0.55 + Math.random() * 0.45) : 1;
+                    fwCtx.globalAlpha = Math.max(0, p.alpha * flicker);
+
+                    if (p.trail.length > 1) {
+                        fwCtx.beginPath();
+                        fwCtx.moveTo(p.trail[0].x, p.trail[0].y);
+                        fwCtx.lineTo(p.x, p.y);
+                        fwCtx.strokeStyle = p.color;
+                        fwCtx.lineWidth = p.size * 0.85;
+                        fwCtx.stroke();
+                    }
+
+                    fwCtx.beginPath();
+                    fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    fwCtx.fillStyle = p.color;
+                    fwCtx.fill();
+                }
+                fwCtx.globalAlpha = 1;
+
+                if (fwRockets.length === 0 && fwParticles.length === 0 && fwLaunchTimers.length === 0) {
+                    fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+                    fwCanvas.classList.add('hidden');
+                    fwAnimFrameId = null;
+                    return;
+                }
+
+                fwAnimFrameId = requestAnimationFrame(step);
+            };
+
+            fwAnimFrameId = requestAnimationFrame(step);
+        }
+
+        function launchFireworksForCount(totalCount) {
+            if (!fwCanvas || !fwCtx) return;
+            if (totalCount < 100 || totalCount % 100 !== 0) return;
+
+            const sokuTier = Math.floor(totalCount / 100);
+            const cfg = getFireworksConfig(sokuTier);
+
+            resizeFireworksCanvas();
+            fwCanvas.classList.remove('hidden');
+            showFireworksBanner(totalCount, sokuTier, cfg);
+
+            fwLaunchTimers.forEach(id => clearTimeout(id));
+            fwLaunchTimers = [];
+
+            for (let i = 0; i < cfg.rockets; i++) {
+                const tid = setTimeout(() => {
+                    fwLaunchTimers = fwLaunchTimers.filter(x => x !== tid);
+                    spawnRocket(cfg, false);
+                    startFireworksLoop(cfg);
+                }, i * cfg.intervalMs);
+                fwLaunchTimers.push(tid);
+            }
+
+            if (cfg.tier >= 3) {
+                const salvoCount = cfg.tier === 3 ? 3 : cfg.tier === 4 ? 5 : 7;
+                const finaleDelay = cfg.rockets * cfg.intervalMs + 220;
+                for (let s = 0; s < salvoCount; s++) {
+                    const tid = setTimeout(() => {
+                        fwLaunchTimers = fwLaunchTimers.filter(x => x !== tid);
+                        spawnRocket(cfg, true);
+                        startFireworksLoop(cfg);
+                    }, finaleDelay + s * 65);
+                    fwLaunchTimers.push(tid);
+                }
+            }
+
+            startFireworksLoop(cfg);
+        }
+
+        function testNextFireworksTier() {
+            const testCount = fwTestTier * 100;
+            launchFireworksForCount(testCount);
+            speakTanagoForTotal(testCount);
+            showToast(`🎆 ${testCount}匹（${fwTestTier}束）花火テスト打ち上げ`);
+            fwTestTier = fwTestTier >= 5 ? 1 : fwTestTier + 1;
+        }
+        // ============================================================
 
         function getActiveScheduleSessionKey(now = new Date()) {
             return currentSessionKey || `${getTodayKey(now)}-${scheduleStartTime || 'none'}-${scheduleEndTime || 'none'}`;
@@ -591,6 +1043,78 @@
         const audioPools = {};
         const poolIndices = {};
         const loadErrors = {};
+
+        // ============================================================
+        // 管理者専用：手動釣果登録・修正機能（携帯忘れ対応）
+        // ============================================================
+        function openManualEntryModal() {
+            if (!isAdmin()) {
+                showToast('管理者・本部のみ操作できます');
+                return;
+            }
+            const errEl = document.getElementById('manualEntryError');
+            if (errEl) errEl.classList.add('hidden');
+            document.getElementById('manualPlayerName').value = '';
+            document.getElementById('manualPlayerCount').value = '0';
+            document.getElementById('manualEntryModal').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('manualPlayerName').focus();
+            }, 100);
+        }
+
+        function closeManualEntryModal() {
+            document.getElementById('manualEntryModal').classList.add('hidden');
+        }
+
+        async function submitManualEntry(event) {
+            event.preventDefault();
+            if (!isAdmin()) return;
+
+            const nameInput = document.getElementById('manualPlayerName');
+            const countInput = document.getElementById('manualPlayerCount');
+            const errEl = document.getElementById('manualEntryError');
+
+            const targetName = String(nameInput.value || '').trim();
+            const parsedCount = Math.floor(Number(countInput.value));
+
+            if (!targetName) {
+                errEl.innerText = '参加者名を入力してください。';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (targetName === '管理者' || targetName === '本部') {
+                errEl.innerText = '「管理者」「本部」はランキング対象外の名前です。';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (!Number.isFinite(parsedCount) || parsedCount < 0) {
+                errEl.innerText = '0以上の整数で釣果数を入力してください。';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            errEl.classList.add('hidden');
+
+            const existing = tournamentData.participants.find(item => item.name === targetName);
+            if (existing) {
+                existing.counts = { male: 0, female: 0, unknown: parsedCount };
+            } else {
+                tournamentData.participants.push({
+                    name: targetName,
+                    counts: { male: 0, female: 0, unknown: parsedCount }
+                });
+            }
+
+            localStorage.removeItem(LOCAL_CLEARED_AT_KEY);
+            saveLocalParticipants(tournamentData.participants);
+            updateUI();
+            renderRankingRows();
+            closeManualEntryModal();
+
+            showToast(`${targetName} さんの釣果を ${parsedCount} 匹で登録しました`);
+            await saveToCloud();
+        }
+        // ============================================================
 
         function resetAllCountsToZero(options = {}) {
             const syncCloud = options.syncCloud !== false;
@@ -1303,7 +1827,6 @@
 
             const sessionKey = getActiveScheduleSessionKey(now);
 
-            // 残り5分前：上位3名を発表（1セッション1回）
             if (remainingSec <= 300 && remainingSec > 60 && announced5MinSessionKey !== sessionKey) {
                 announced5MinSessionKey = sessionKey;
                 const msg = buildTopThreeAnnouncementText();
@@ -1311,14 +1834,12 @@
                 enqueueSpeech(msg, { rate: 1.05, pitch: 1.15, volume: HIGHLIGHT_VOLUME, isRanking: true });
             }
 
-            // 残り1分前：アナウンス（1セッション1回）
             if (remainingSec <= 60 && remainingSec > 10 && announced1MinSessionKey !== sessionKey) {
                 announced1MinSessionKey = sessionKey;
                 showToast('⏱ 残り時間1分前です');
                 enqueueSpeech("残り時間1分前です。", { rate: 1.08, pitch: 1.2, volume: HIGHLIGHT_VOLUME, isRanking: false });
             }
 
-            // 残り10秒〜1秒：カウントダウン音声出力
             if (remainingSec <= 10 && remainingSec >= 1 && lastCountdownSecSpoken !== remainingSec) {
                 if (announced1MinSessionKey !== sessionKey) {
                     announced1MinSessionKey = sessionKey;
@@ -1534,6 +2055,7 @@
 
         window.onload = () => {
             applyFontScaleGuard();
+            resizeFireworksCanvas();
             applyBgImage(bgImageDataUrl);
             updateScheduleUI();
             setInterval(checkScheduleTick, 1000);
@@ -1636,17 +2158,20 @@
                 const clearBtn = document.getElementById('adminClearBtn');
                 const scheduleControls = document.getElementById('adminScheduleControls');
                 const rankingSpeakBtn = document.getElementById('rankingSpeakNowBtn');
+                const rankingManualAddBtn = document.getElementById('rankingManualAddBtn');
                 const rankingVoiceStatus = document.getElementById('rankingVoiceStatus');
 
                 if (isAdmin()) {
                     clearBtn.classList.remove('hidden');
                     scheduleControls.classList.remove('hidden');
                     if (rankingSpeakBtn) rankingSpeakBtn.classList.remove('hidden');
+                    if (rankingManualAddBtn) rankingManualAddBtn.classList.remove('hidden');
                     if (rankingVoiceStatus) rankingVoiceStatus.classList.remove('hidden');
                 } else {
                     clearBtn.classList.add('hidden');
                     scheduleControls.classList.add('hidden');
                     if (rankingSpeakBtn) rankingSpeakBtn.classList.add('hidden');
+                    if (rankingManualAddBtn) rankingManualAddBtn.classList.add('hidden');
                     if (rankingVoiceStatus) rankingVoiceStatus.classList.add('hidden');
                 }
 
@@ -1811,6 +2336,9 @@
             saveToCloud();
             updateUI();
             speakTanagoForTotal(total);
+            if (total >= 100 && total % 100 === 0) {
+                launchFireworksForCount(total);
+            }
             if ('vibrate' in navigator) navigator.vibrate(30);
         }
 
