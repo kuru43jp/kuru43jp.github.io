@@ -1,1 +1,299 @@
 
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第二回 深作E-CUP | 大会ホームページ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Noto Sans JP', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Header / Navigation -->
+  <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <a href="#top" class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 font-black text-sm flex items-center justify-center shrink-0 shadow">E</div>
+        <div class="min-w-0">
+          <p class="text-[10px] text-emerald-400 font-bold tracking-widest leading-none">TANAGO TOURNAMENT</p>
+          <h1 class="text-base sm:text-lg font-black tracking-wide truncate">第二回 深作E-CUP</h1>
+        </div>
+      </a>
+      <nav class="hidden sm:flex items-center gap-1.5 text-xs font-bold shrink-0">
+        <a href="#outline" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition">概要・賞品</a>
+        <a href="#schedule" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition">進行表</a>
+        <a href="#rules" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition">ルール</a>
+        <a href="#items" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition">備品・参加者</a>
+        <a href="#tools" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition">大会アプリ</a>
+      </nav>
+    </div>
+    <!-- Mobile quick nav -->
+    <div class="sm:hidden border-t border-slate-800/80 px-3 py-1.5 flex gap-1.5 overflow-x-auto text-[11px] font-bold">
+      <a href="#outline" class="px-2.5 py-1 rounded-md bg-slate-800 whitespace-nowrap">概要・賞品</a>
+      <a href="#schedule" class="px-2.5 py-1 rounded-md bg-slate-800 whitespace-nowrap">進行表</a>
+      <a href="#rules" class="px-2.5 py-1 rounded-md bg-slate-800 whitespace-nowrap">ルール</a>
+      <a href="#items" class="px-2.5 py-1 rounded-md bg-slate-800 whitespace-nowrap">備品</a>
+      <a href="#participants" class="px-2.5 py-1 rounded-md bg-slate-800 whitespace-nowrap">参加者</a>
+      <a href="#tools" class="px-2.5 py-1 rounded-md bg-emerald-600 text-white whitespace-nowrap">アプリ</a>
+    </div>
+  </header>
+
+  <main id="top" class="flex-grow max-w-4xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- Hero -->
+    <section class="rounded-3xl bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950/60 border border-emerald-700/40 p-6 sm:p-8 shadow-xl">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-bold mb-3">
+        <span>🎍 2027年1月3日（日）開催</span>
+        <span class="text-amber-200/70">※積雪延期</span>
+      </div>
+      <h2 class="text-2xl sm:text-4xl font-black tracking-tight mb-3">
+        第二回 深作E-CUP
+      </h2>
+      <p class="text-sm sm:text-base text-slate-300 leading-relaxed mb-4">
+        09:00〜12:00予定（多少前後する場合があります）。会場はヒメプラ。<br class="hidden sm:inline">
+        和気あいあいに徹して、新春タナゴ釣りを楽しみましょう！
+      </p>
+      <div class="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3.5 text-xs sm:text-sm text-amber-100 flex items-start gap-2.5">
+        <span class="text-base leading-none mt-0.5">🎁</span>
+        <div>
+          <span class="font-bold text-amber-300">参加者の皆さまへ（ご準備）：</span>
+          お楽しみ抽選会の景品として、<strong class="text-white">タナゴ釣りに関係する不要なもの</strong>をご持参ください。当日は<strong class="text-white">阿部さん</strong>にお渡しください。
+        </div>
+      </div>
+    </section>
+
+    <!-- Outline & Prizes -->
+    <section id="outline" class="grid grid-cols-1 md:grid-cols-2 gap-4 scroll-mt-24">
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+        <h3 class="text-base font-black text-emerald-400 flex items-center gap-2">
+          <span>📋</span> 開催概要
+        </h3>
+        <dl class="space-y-2.5 text-sm">
+          <div class="flex justify-between gap-3 border-b border-slate-800 pb-2">
+            <dt class="text-slate-400 shrink-0">イベント名称</dt>
+            <dd class="font-bold text-right">第二回 深作E-CUP</dd>
+          </div>
+          <div class="flex justify-between gap-3 border-b border-slate-800 pb-2">
+            <dt class="text-slate-400 shrink-0">開催日</dt>
+            <dd class="font-bold text-right">2027年1月3日(日)<span class="block text-[11px] font-normal text-amber-300">※積雪延期</span></dd>
+          </div>
+          <div class="flex justify-between gap-3 border-b border-slate-800 pb-2">
+            <dt class="text-slate-400 shrink-0">開催時間</dt>
+            <dd class="font-bold text-right">09:00〜12:00 予定<span class="block text-[11px] font-normal text-slate-400">※多少前後する場合があります</span></dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-slate-400 shrink-0">会場</dt>
+            <dd class="font-bold text-right">ヒメプラ</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+        <h3 class="text-base font-black text-amber-400 flex items-center gap-2">
+          <span>🏆</span> 表彰・賞品
+        </h3>
+        <p class="text-xs text-slate-400">制限時間内にタナゴの合計匹数が1番多かった方がチャンピオンとなります。</p>
+        <ul class="space-y-2.5 text-sm">
+          <li class="rounded-xl bg-gradient-to-r from-amber-500/20 to-slate-950 border border-amber-400/40 px-4 py-2.5 flex items-center justify-between">
+            <span class="font-bold text-amber-300">🥇 優勝者</span>
+            <span class="font-black text-white">遠藤さんの竿</span>
+          </li>
+          <li class="rounded-xl bg-slate-950/80 border border-slate-700 px-4 py-2.5 flex items-center justify-between">
+            <span class="font-bold text-cyan-300">🎖 侍賞</span>
+            <span class="font-bold text-slate-100">侍さんの竿</span>
+          </li>
+          <li class="rounded-xl bg-slate-950/80 border border-slate-700 px-4 py-2.5 flex items-center justify-between">
+            <span class="font-bold text-pink-300">🎖 ペンキ屋賞</span>
+            <span class="font-bold text-slate-100">ペンキ屋さんの竿</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Time Schedule -->
+    <section id="schedule" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-4 scroll-mt-24">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-base sm:text-lg font-black text-emerald-400 flex items-center gap-2">
+          <span>⏰</span> タイムスケジュール案
+        </h3>
+        <span class="text-[11px] text-slate-400 bg-slate-950 px-2.5 py-1 rounded-full border border-slate-800">
+          お楽しみ抽選品は当日、阿部さんへ
+        </span>
+      </div>
+
+      <ol class="divide-y divide-slate-800/80 text-sm">
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">06:50</span><span>夜明けからフリープラクティス</span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">08:45</span><span>道具類は一旦片付ける</span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">08:50</span><span>随時参加受付 <span class="text-xs text-slate-400">（オナラさん）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-amber-300 w-12 shrink-0">09:00</span><span class="font-bold">開会式 <span class="text-xs font-normal text-slate-400">（遠藤さん挨拶）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">09:05</span><span>ルール説明 <span class="text-xs text-slate-400">（ペンキ屋さん）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">09:10</span><span>釣り座抽選 <span class="text-xs text-slate-400">（モジャさん）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">09:15</span><span>入場、着座、準備</span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5 bg-emerald-500/10 -mx-2 px-2 rounded-lg"><span class="font-mono font-black text-emerald-300 w-12 shrink-0">09:30</span><span class="font-black text-emerald-200">競技開始 <span class="text-xs font-normal text-slate-300">（大会用カウンターから遠藤さんの音声で合図）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5 bg-rose-500/10 -mx-2 px-2 rounded-lg mt-1"><span class="font-mono font-black text-rose-300 w-12 shrink-0">11:00</span><span class="font-black text-rose-200">競技終了 <span class="text-xs font-normal text-slate-300">（大会用カウンターから遠藤さんの音声で合図）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">11:15</span><span>結果集計 <span class="text-xs text-slate-400">（hiroさん）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-amber-300 w-12 shrink-0">11:30</span><span class="font-bold">表彰式 <span class="text-xs font-normal text-slate-400">（プレゼンテーター：遠藤さん）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-amber-300 w-12 shrink-0">11:35</span><span>侍賞とペンキ屋賞の抽選会 <span class="text-xs text-slate-400">（抽選ルーレットで抽選します）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-amber-300 w-12 shrink-0">11:40</span><span>お楽しみ抽選会 <span class="text-xs text-slate-400">（阿部さん）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">12:00</span><span>閉会式 <span class="text-xs text-slate-400">（マツダさん）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">12:05</span><span>集合写真撮影</span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">12:15</span><span>ティータイム <span class="text-xs text-slate-400">（バンブー）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5 text-slate-400"><span class="font-mono font-bold w-12 shrink-0">以降</span><span>フリータイム・自由解散</span></li>
+      </ol>
+    </section>
+
+    <!-- Rules & Lottery -->
+    <section id="rules" class="grid grid-cols-1 md:grid-cols-2 gap-4 scroll-mt-24">
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+        <h3 class="text-base font-black text-emerald-400 flex items-center gap-2">
+          <span>📏</span> 大会ルール
+        </h3>
+        <ol class="space-y-2.5 text-sm leading-relaxed">
+          <li class="flex gap-2.5"><span class="font-mono font-bold text-emerald-400 shrink-0">1)</span><span><strong class="text-white">和気あいあいに徹しましょう</strong></span></li>
+          <li class="flex gap-2.5"><span class="font-mono font-bold text-emerald-400 shrink-0">2)</span><span>釣り座抽選と入場は右記の内容で決定したところが釣り座となります。</span></li>
+          <li class="flex gap-2.5"><span class="font-mono font-bold text-emerald-400 shrink-0">3)</span><span>準備時間は、ハリにエサを付けて振り込むこと以外自由です。</span></li>
+          <li class="flex gap-2.5"><span class="font-mono font-bold text-emerald-400 shrink-0">4)</span><span>優勝者は、制限時間内において釣れたタナゴの合計匹数が1番多い人とします（<strong class="text-amber-300">スレ有り</strong>）。</span></li>
+          <li class="flex gap-2.5">
+            <span class="font-mono font-bold text-emerald-400 shrink-0">5)</span>
+            <div>
+              強制ではありませんが、今回から<strong>大会用カウンター</strong>をご使用ください。
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                携帯電話を池に落とすのが怖い・忘れたなどの場合は、大会終了後にカウンターを原まで持参して結果を登録し、ランキング発表します（池に落ちたら自己責任です。最悪はパンイチ君とパンニ君にお願いしてください）。
+              </p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="space-y-4">
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-2.5">
+          <h3 class="text-base font-black text-amber-400 flex items-center gap-2">
+            <span>🎟️</span> 釣り座抽選と入場
+          </h3>
+          <p class="text-xs text-amber-200/90 bg-amber-500/10 border border-amber-400/25 rounded-lg px-3 py-1.5">
+            ※早朝からプラクティスをされている方は一旦片付けてください
+          </p>
+          <ul class="space-y-2 text-sm text-slate-200 list-disc list-inside">
+            <li>モジャさんが準備したケースを好きなものを選んでください（ケースはプレゼント）。</li>
+            <li>ケースを開けると中に番号を書いた紙が入っています。</li>
+            <li>書かれた番号と同じ釣り座の番号へ最低限の荷物を移動して準備ください。</li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-2">
+          <h3 class="text-base font-black text-pink-400 flex items-center gap-2">
+            <span>🎲</span> お楽しみ抽選会
+          </h3>
+          <ul class="space-y-1.5 text-sm text-slate-200 list-disc list-inside">
+            <li>全員で抽選会をおこないます。</li>
+            <li>抽選機を回して出た数字と商品の番号が当選品となります。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Equipment Checklist -->
+    <section id="items" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-3 scroll-mt-24">
+      <h3 class="text-base sm:text-lg font-black text-emerald-400 flex items-center gap-2">
+        <span>🧳</span> 備品・担当チェックリスト
+      </h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start gap-2.5">
+          <span class="text-slate-500">□</span>
+          <div><span class="font-medium">釣り座を決めるもの</span><span class="block text-xs text-emerald-400">担当：モジャさん</span></div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start gap-2.5">
+          <span class="text-slate-500">□</span>
+          <div><span class="font-medium">釣り座の番号札と仕切りロープ</span><span class="block text-xs text-emerald-400">担当：太郎さん</span></div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start gap-2.5">
+          <span class="text-slate-500">□</span>
+          <div><span class="font-medium">お楽しみ抽選会用の商品を置くテーブル</span><span class="block text-xs text-emerald-400">担当：侍さんか外に持参できる方</span></div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start gap-2.5">
+          <span class="text-slate-500">□</span>
+          <div><span class="font-medium">景品置き場マット</span><span class="block text-xs text-emerald-400">担当：太郎さん</span></div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start gap-2.5">
+          <span class="text-slate-500">□</span>
+          <div><span class="font-medium">お楽しみ抽選会の抽選機</span><span class="block text-xs text-emerald-400">担当：原</span></div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start gap-2.5">
+          <span class="text-slate-500">□</span>
+          <div><span class="font-medium">餅焼き用コンロ</span><span class="block text-xs text-emerald-400">担当：原、侍さん</span></div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start gap-2.5">
+          <span class="text-slate-500">□</span>
+          <div><span class="font-medium">餅、海苔、醤油、アルミホイル、箸</span><span class="block text-xs text-emerald-400">担当：原</span></div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start gap-2.5">
+          <span class="text-slate-500">□</span>
+          <div><span class="font-medium">景品用番号札（武賞・侍賞・ペンキ屋賞）</span><span class="block text-xs text-emerald-400">担当：阿部さん</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Participants -->
+    <section id="participants" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-3 scroll-mt-24">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-base sm:text-lg font-black text-emerald-400 flex items-center gap-2">
+          <span>👥</span> 予定参加者
+        </h3>
+        <span class="text-xs font-bold text-slate-300 bg-slate-950 border border-slate-800 px-3 py-1 rounded-full">
+          現在 16名 / 20枠
+        </span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">01</span><span>遠藤さん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">02</span><span>アラカワさん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">03</span><span>ゴンさん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">04</span><span>床屋さん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">05</span><span class="truncate">自転車屋ケンちゃん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">06</span><span>松田さん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">07</span><span>モジャさん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">08</span><span>ケンジさん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">09</span><span>手島さん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">10</span><span>ピンさん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">11</span><span>太郎さん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">12</span><span>阿部さん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">13</span><span>ペンキ屋さん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">14</span><span>ホシさん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">15</span><span>中西さん</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">16</span><span>原さん</span></div>
+        <div class="rounded-lg bg-slate-950/40 border border-dashed border-slate-800 px-3 py-2 flex items-center gap-2 text-slate-600"><span class="font-mono text-xs">17</span><span>空き</span></div>
+        <div class="rounded-lg bg-slate-950/40 border border-dashed border-slate-800 px-3 py-2 flex items-center gap-2 text-slate-600"><span class="font-mono text-xs">18</span><span>空き</span></div>
+        <div class="rounded-lg bg-slate-950/40 border border-dashed border-slate-800 px-3 py-2 flex items-center gap-2 text-slate-600"><span class="font-mono text-xs">19</span><span>空き</span></div>
+        <div class="rounded-lg bg-slate-950/40 border border-dashed border-slate-800 px-3 py-2 flex items-center gap-2 text-slate-600"><span class="font-mono text-xs">20</span><span>空き</span></div>
+      </div>
+    </section>
+
+    <!-- Tools -->
+    <section id="tools" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-3 scroll-mt-24">
+      <h3 class="text-base sm:text-lg font-black text-emerald-400 flex items-center gap-2">
+        <span>📱</span> 大会アプリ・リンク
+      </h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm font-bold">
+        <a href="./counter.html" class="rounded-xl bg-slate-800 hover:bg-slate-700 p-4 border border-slate-700 transition block">
+          <div class="text-base text-white">🐟 大会用カウンターを開く</div>
+          <span class="block text-xs font-normal text-slate-400 mt-1">同じリポジトリに counter.html を配置して利用</span>
+        </a>
+        <a href="./roulette.html" class="rounded-xl bg-amber-600/20 hover:bg-amber-600/30 p-4 border border-amber-500/40 text-amber-200 transition block">
+          <div class="text-base">🎡 抽選ルーレット（侍賞・ペンキ屋賞）</div>
+          <span class="block text-xs font-normal text-amber-100/70 mt-1">同じリポジトリに roulette.html を配置して利用</span>
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-800 bg-slate-900/60 py-6 px-4 text-center text-xs text-slate-500 mt-6">
+    第二回 深作E-CUP 運営事務局（2027年1月3日 開催）
+  </footer>
+
+</body>
+</html>
