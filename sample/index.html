@@ -16,7 +16,7 @@
             --cat-font-size: clamp(1.125rem, calc(1.5rem / var(--font-scale)), 1.5rem);
         }
         body {
-            font-family: 'Noto+Sans+JP', sans-serif;
+            font-family: 'Noto Sans JP', sans-serif;
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
             overflow: hidden;
@@ -109,6 +109,7 @@
             100% { opacity: 0; transform: translate(-50%, -12px) scale(0.95); }
         }
         .fw-banner-anim { animation: fw-banner-pop 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white" id="appBody">
@@ -131,7 +132,7 @@
         </div>
         
         <div class="flex items-center space-x-1 shrink-0">
-            <button id="wakeLockToggleBtn" onclick="toggleWakeLock()" class="px-2 py-1 rounded-lg bg-emerald-600 text-white transition text-[10px] font-bold shadow whitespace-nowrap" title="常時消灯防止">消灯:ON</button>
+            <button id="wakeLockToggleBtn" onclick="toggleWakeLock()" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-400 transition text-[10px] font-bold whitespace-nowrap" title="常時消灯防止">消灯:OFF</button>
             <button id="voiceGenderBtn" onclick="toggleVoiceGender()" class="px-2 py-1 rounded-lg bg-pink-600/30 text-pink-300 border border-pink-500/50 transition text-[10px] font-bold whitespace-nowrap">声:女性</button>
             <button id="voiceToggleBtn" onclick="toggleVoice()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition text-[10px] font-bold whitespace-nowrap">音声:ON</button>
             <button id="vibrateToggleBtn" onclick="toggleVibration()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition text-[10px] font-bold whitespace-nowrap">振動:ON</button>
@@ -306,10 +307,11 @@
         let firstActionRealTime = null;
         let pauseStartTimestamp = null;
         let totalPauseDurationMs = 0;
-        let voiceEnabled = true, vibrationEnabled = true, wakeLockEnabled = true;
+        let voiceEnabled = true, vibrationEnabled = true, wakeLockEnabled = false;
         let voiceGender = 'female';
         let wakeLock = null;
         let hasAlerted2Hours = false;
+
         let lastCelebratedHundred = 0;
 
         const NORMAL_VOLUME = 0.6;
@@ -374,6 +376,7 @@
         window.addEventListener('resize', resizeFireworksCanvas);
 
         function getFireworksConfig(sokuTier) {
+            // sokuTier: 1 (100匹), 2 (200匹), 3 (300匹), 4 (400匹), 5+ (500匹以上)
             const tier = Math.max(1, Math.min(8, Math.floor(sokuTier)));
             if (tier === 1) {
                 return {
@@ -458,6 +461,7 @@
                     bannerClass: 'from-fuchsia-500 via-amber-400 to-cyan-400 text-slate-950'
                 };
             }
+            // 500匹以上（5束〜）：超豪華グランドフィナーレ
             const extra = (tier - 5) * 4;
             return {
                 tier,
@@ -698,7 +702,7 @@
             launchTieredFireworks(totalCount >= 100 ? totalCount : 100);
         }
 
-        const FIREWORK_TEST_SEQUENCE = [100, 200, 300, 400, 500];
+                const FIREWORK_TEST_SEQUENCE = [100, 200, 300, 400, 500];
         let fireworkTestStepIndex = 0;
 
         function updateFireworkCycleButtonLabel() {
@@ -716,7 +720,7 @@
             updateFireworkCycleButtonLabel();
             launchTieredFireworks(sampleTotal);
             const cfg = getFireworksConfig(Math.floor(sampleTotal / 100));
-            showToast(`🎆 ${cfg.label}（${cfg.rockets}発）を再生中`);
+            showToast(`🎆 ${cfg.label}（${cfg.shots}発）を再生中`);
         }
 
         function resetAndStopFireworks() {
@@ -811,34 +815,59 @@
 
         document.addEventListener('pointerdown', () => { unlockAudio(); }, { once: true });
 
+        let wakeLockPending = false;
+
         async function requestWakeLock() {
-            if (!wakeLockEnabled || !('wakeLock' in navigator)) return;
+            if (!wakeLockEnabled || !('wakeLock' in navigator)) return false;
+            if (wakeLock && !wakeLock.released) return true;
+            if (wakeLockPending) return false;
+            if (document.visibilityState !== 'visible') return false;
+
+            wakeLockPending = true;
             try {
-                if (document.visibilityState === 'visible') {
-                    wakeLock = await navigator.wakeLock.request('screen');
-                    wakeLock.addEventListener('release', () => {
-                        wakeLock = null;
-                        if (wakeLockEnabled) setTimeout(requestWakeLock, 1000);
-                    });
-                }
-            } catch (err) {}
+                const sentinel = await navigator.wakeLock.request('screen');
+                wakeLock = sentinel;
+                sentinel.addEventListener('release', () => {
+                    if (wakeLock === sentinel) wakeLock = null;
+                    if (wakeLockEnabled && document.visibilityState === 'visible') {
+                        setTimeout(() => { requestWakeLock(); }, 400);
+                    }
+                }, { once: true });
+                return true;
+            } catch (err) {
+                wakeLock = null;
+                console.warn('WakeLock取得失敗:', err);
+                return false;
+            } finally {
+                wakeLockPending = false;
+            }
         }
 
-        function toggleWakeLock() {
+        async function toggleWakeLock() {
             wakeLockEnabled = !wakeLockEnabled;
             const btn = document.getElementById('wakeLockToggleBtn');
             if (wakeLockEnabled) {
-                requestWakeLock();
+                const ok = await requestWakeLock();
                 btn.className = "px-2 py-1 rounded-lg bg-emerald-600 text-white transition text-[10px] font-bold shadow whitespace-nowrap";
                 btn.innerText = "消灯:ON";
-                showToast("画面の消灯防止：ON");
+                showToast(ok ? "画面の消灯防止：ON" : "消灯防止：ON（復帰後に再適用）");
             } else {
-                if (wakeLock) { wakeLock.release(); wakeLock = null; }
+                const current = wakeLock;
+                wakeLock = null;
+                if (current) {
+                    try { await current.release(); } catch (e) {}
+                }
                 btn.className = "px-2 py-1 rounded-lg bg-slate-800 text-slate-400 transition text-[10px] font-bold whitespace-nowrap";
                 btn.innerText = "消灯:OFF";
                 showToast("画面の消灯防止：OFF");
             }
         }
+
+        window.addEventListener('focus', () => {
+            if (wakeLockEnabled && (!wakeLock || wakeLock.released)) {
+                requestWakeLock();
+            }
+        });
 
         document.addEventListener('visibilitychange', async () => {
             if (wakeLockEnabled && document.visibilityState === 'visible') {
