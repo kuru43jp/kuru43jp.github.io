@@ -47,12 +47,15 @@
   <main id="top" class="flex-grow max-w-4xl w-full mx-auto px-4 py-6 space-y-6">
 
     <!-- Hero -->
-    <section class="rounded-3xl bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950/60 border border-emerald-700/40 p-6 sm:p-8 shadow-xl">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-bold mb-3">
+    <section class="rounded-3xl bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950/60 border border-emerald-700/40 p-5 sm:p-7 shadow-xl space-y-4">
+      <div class="rounded-2xl overflow-hidden border border-amber-400/30 bg-slate-950 shadow-lg">
+        <img src="./images/banner_e_cup_2027.jpg" alt="2027年 第2回 深作E-CUP 横断幕" class="w-full aspect-[21/9] object-cover block">
+      </div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-bold">
         <span>🎍 2027年1月3日（日）開催</span>
         <span class="text-amber-200/70">※積雪延期</span>
       </div>
-      <h2 class="text-2xl sm:text-4xl font-black tracking-tight mb-3">
+      <h2 class="text-2xl sm:text-4xl font-black tracking-tight">
         第二回 深作E-CUP
       </h2>
       <p class="text-sm sm:text-base text-slate-300 leading-relaxed mb-4">
@@ -277,7 +280,7 @@
     <section id="photo-request" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-4 scroll-mt-24">
       <div class="rounded-2xl bg-slate-950 border border-slate-700/80 px-5 py-4">
         <p class="text-[11px] font-bold tracking-widest text-emerald-400">第二回 Eカップ</p>
-        <h3 class="text-lg sm:text-xl font-black text-white mt-0.5">写真・動画の</h3>
+        <h3 class="text-lg sm:text-xl font-black text-white mt-0.5">写真・動画の撮影にご協力ください！</h3>
       </div>
 
       <p class="text-sm text-slate-300 leading-relaxed">
@@ -311,15 +314,18 @@
           </div>
         </article>
 
-      <article class="rounded-xl bg-slate-950/80 border border-slate-800 overflow-hidden flex flex-col">
-        <div class="aspect-[16/9] bg-slate-900 overflow-hidden border-b border-slate-800/80">
-          <img src="./images/photo_pond.jpeg" alt="釣り場の雰囲気" class="w-full h-full object-cover">
-        </div>
-        <div class="p-3.5 space-y-1">
-          <h4 class="font-bold text-sm text-slate-100">釣り場の雰囲気</h4>
-          <p class="text-xs text-slate-400 leading-relaxed">水辺に並ぶ仲間や冬の風景など</p>
-        </div>
-      </article>
+        <article class="rounded-xl bg-slate-950/80 border border-slate-800 overflow-hidden flex flex-col">
+          <div class="aspect-[16/9] bg-slate-900 flex items-center justify-center text-slate-400 border-b border-slate-800/80">
+            <div class="text-center px-3">
+              <div class="text-3xl mb-1">🌅</div>
+              <span class="text-[11px] text-slate-500">./images/photo_pond.jpg</span>
+            </div>
+          </div>
+          <div class="p-3.5 space-y-1">
+            <h4 class="font-bold text-sm text-slate-100">釣り場の雰囲気</h4>
+            <p class="text-xs text-slate-400 leading-relaxed">水辺に並ぶ仲間や冬の風景など</p>
+          </div>
+        </article>
 
         <article class="rounded-xl bg-slate-950/80 border border-slate-800 overflow-hidden flex flex-col">
           <div class="aspect-[16/9] bg-slate-900 flex items-center justify-center text-slate-400 border-b border-slate-800/80">
@@ -377,9 +383,11 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm font-bold">
         <a href="./counter.html" class="rounded-xl bg-slate-800 hover:bg-slate-700 p-4 border border-slate-700 transition block">
           <div class="text-base text-white">🐟 大会用カウンターを開く</div>
+          <span class="block text-xs font-normal text-slate-400 mt-1">同じリポジトリに counter.html を配置して利用</span>
         </a>
         <a href="./roulette.html" class="rounded-xl bg-amber-600/20 hover:bg-amber-600/30 p-4 border border-amber-500/40 text-amber-200 transition block">
           <div class="text-base">🎡 抽選ルーレット（侍賞・ペンキ屋賞）</div>
+          <span class="block text-xs font-normal text-amber-100/70 mt-1">同じリポジトリに roulette.html を配置して利用</span>
         </a>
       </div>
     </section>
