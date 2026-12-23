@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
     <title>タナゴカウンター - m4a音声対応版</title>
-    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
@@ -109,19 +108,16 @@
             100% { opacity: 0; transform: translate(-50%, -12px) scale(0.95); }
         }
         .fw-banner-anim { animation: fw-banner-pop 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white" id="appBody">
 
-    <!-- 節目（10匹・100匹ごと）花火演出キャンバス -->
     <canvas id="fireworkCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-40 hidden"></canvas>
     <div id="flashOverlay" class="fixed inset-0 bg-white pointer-events-none z-40 opacity-0 transition-opacity duration-150"></div>
     <div id="fireworksBanner" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
         <div id="fireworksBannerBox" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-amber-300 to-emerald-400 text-slate-950 font-black text-sm shadow-xl border-2 border-white whitespace-nowrap text-center"></div>
     </div>
 
-    <!-- Header Bar -->
     <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 px-3 py-2 sticky top-0 z-20 flex items-center justify-between gap-1">
         <div class="flex items-center space-x-2 min-w-0">
             <div class="bg-emerald-500 text-slate-950 p-1.5 rounded-lg font-black text-xs shrink-0">魚</div>
@@ -139,14 +135,12 @@
         </div>
     </header>
 
-    <!-- Main Container -->
     <main class="flex-grow max-w-md w-full mx-auto px-3 py-2 flex flex-col justify-between gap-2 overflow-hidden">
 
-        <!-- Top Status Card -->
         <section class="bg-slate-900 rounded-xl p-3 border border-slate-800 shadow-lg relative">
             <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-2 gap-1.5">
                 <div class="flex items-center space-x-2 flex-grow min-w-0">
-                    <span class="text-emerald-400 text-xs shrink-0">📍</span>
+                    <span class="text-emerald-400 text-xs shrink-0"></span>
                     <input type="text" id="locationInput" placeholder="ポイント名・釣り場メモ..."
                            oninput="saveStateToStorage()"
                            class="bg-transparent text-xs font-medium focus:outline-none w-full min-w-0 text-slate-200 placeholder-slate-600 border-b border-transparent focus:border-emerald-500 transition">
@@ -192,26 +186,21 @@
             </div>
         </section>
 
-        <!-- Main Tally Counter Display & Digital Buttons -->
         <section class="flex flex-col items-center justify-center my-auto w-full">
-            
             <div class="grid grid-cols-3 gap-2 w-full mb-3 px-1">
-                <button onclick="incrementCategory('male')" 
-                        class="btn-active counter-btn cat-counter-btn aspect-square bg-gradient-to-br from-blue-900 to-blue-950 border-3 border-blue-600/80 flex flex-col items-center justify-center p-1.5 text-cyan-300">
+                <button onclick="incrementCategory('male')" class="btn-active counter-btn cat-counter-btn aspect-square bg-gradient-to-br from-blue-900 to-blue-950 border-3 border-blue-600/80 flex flex-col items-center justify-center p-1.5 text-cyan-300">
                     <span class="text-[10px] font-black tracking-widest text-cyan-200">♂ MALE</span>
                     <span id="maleCountBadge" class="cat-count-num font-mono font-black text-cyan-400 my-0.5 drop-shadow-[0_0_6px_rgba(34,211,238,0.6)]">000</span>
                     <span class="text-[8px] font-bold text-cyan-300/80 tracking-wider">TAP TO COUNT</span>
                 </button>
 
-                <button onclick="incrementCategory('female')" 
-                        class="btn-active counter-btn cat-counter-btn aspect-square bg-gradient-to-br from-red-900 to-red-950 border-3 border-red-600/80 flex flex-col items-center justify-center p-1.5 text-rose-300">
+                <button onclick="incrementCategory('female')" class="btn-active counter-btn cat-counter-btn aspect-square bg-gradient-to-br from-red-900 to-red-950 border-3 border-red-600/80 flex flex-col items-center justify-center p-1.5 text-rose-300">
                     <span class="text-[10px] font-black tracking-widest text-rose-200">♀ FEMALE</span>
                     <span id="femaleCountBadge" class="cat-count-num font-mono font-black text-rose-400 my-0.5 drop-shadow-[0_0_6px_rgba(251,113,133,0.6)]">000</span>
                     <span class="text-[8px] font-bold text-rose-300/80 tracking-wider">TAP TO COUNT</span>
                 </button>
 
-                <button onclick="incrementCategory('other')" 
-                        class="btn-active counter-btn cat-counter-btn aspect-square bg-gradient-to-br from-emerald-900 to-emerald-950 border-3 border-emerald-600/80 flex flex-col items-center justify-center p-1.5 text-emerald-300">
+                <button onclick="incrementCategory('other')" class="btn-active counter-btn cat-counter-btn aspect-square bg-gradient-to-br from-emerald-900 to-emerald-950 border-3 border-emerald-600/80 flex flex-col items-center justify-center p-1.5 text-emerald-300">
                     <span class="text-[10px] font-black tracking-widest text-emerald-200">♂&♀ OTHER</span>
                     <span id="otherCountBadge" class="cat-count-num font-mono font-black text-emerald-400 my-0.5 drop-shadow-[0_0_6px_rgba(52,211,153,0.6)]">000</span>
                     <span class="text-[8px] font-bold text-emerald-300/80 tracking-wider">TAP TO COUNT</span>
@@ -221,8 +210,7 @@
             <div class="relative main-counter-stage my-0.5 flex items-center justify-center">
                 <div class="absolute inset-0 rounded-full bg-amber-500/10 border border-amber-500/20 pulse-effect pointer-events-none"></div>
 
-                <button id="mainCounterBtn" onclick="incrementAny()" 
-                        class="btn-active w-full h-full rounded-full bg-gradient-to-br from-amber-600 via-amber-700 to-yellow-900 text-slate-950 font-black shadow-xl border-3 border-amber-300/60 flex flex-col items-center justify-center relative active:brightness-110 select-none px-2">
+                <button id="mainCounterBtn" onclick="incrementAny()" class="btn-active w-full h-full rounded-full bg-gradient-to-br from-amber-600 via-amber-700 to-yellow-900 text-slate-950 font-black shadow-xl border-3 border-amber-300/60 flex flex-col items-center justify-center relative active:brightness-110 select-none px-2">
                     <span class="text-[9px] uppercase tracking-widest font-bold text-amber-200 mb-0.5">タナゴカウンター</span>
                     <div class="text-[10px] font-bold text-amber-100 space-x-1 mb-0.5 bg-slate-950/40 px-2.5 py-0.5 rounded-full border border-amber-500/30 whitespace-nowrap">
                         <span>♂:<span id="subMaleNum">0</span></span>
@@ -237,38 +225,32 @@
             </div>
 
             <div class="flex items-center justify-center space-x-2 mt-2 w-full">
-                <button onclick="decrementCounter()" 
-                        class="btn-active flex-1 max-w-[165px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2 px-2 rounded-xl text-xs font-bold shadow whitespace-nowrap">
+                <button onclick="decrementCounter()" class="btn-active flex-1 max-w-[165px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2 px-2 rounded-xl text-xs font-bold shadow whitespace-nowrap">
                     ➖ 直近を1減らす (-1)
                 </button>
-                <button onclick="confirmResetAll()" 
-                        class="btn-active flex-1 max-w-[150px] bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 py-2 px-2 rounded-xl text-xs font-bold shadow whitespace-nowrap">
-                    🗑️ リセット
+                <button onclick="confirmResetAll()" class="btn-active flex-1 max-w-[150px] bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 py-2 px-2 rounded-xl text-xs font-bold shadow whitespace-nowrap">
+                    ️ リセット
                 </button>
             </div>
-
         </section>
 
         <section class="grid grid-cols-2 gap-2 mt-1">
-            <button onclick="saveCurrentSession()" 
-                    class="btn-active bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs shadow-lg whitespace-nowrap">
-                💾 釣果ログに保存
+            <button onclick="saveCurrentSession()" class="btn-active bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs shadow-lg whitespace-nowrap">
+                 釣果ログに保存
             </button>
-            <button onclick="openHistoryModal()" 
-                    class="btn-active bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs shadow whitespace-nowrap">
-                📖 履歴・記録一覧
+            <button onclick="openHistoryModal()" class="btn-active bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs shadow whitespace-nowrap">
+                 履歴・記録一覧
             </button>
         </section>
 
         <section class="bg-slate-900/95 border border-amber-700/50 rounded-xl p-2 flex items-center gap-1.5">
             <button id="fireworkCycleBtn" onclick="cycleFireworkTest()" class="btn-active flex-1 bg-amber-700/80 hover:bg-amber-600 border border-amber-400/60 text-amber-100 font-bold py-1.5 px-3 rounded-lg text-[11px] shadow whitespace-nowrap">
-                🎆 花火テスト確認（次: 100匹 / 1束）
+                 花火テスト確認（次: 100匹 / 1束）
             </button>
             <button onclick="resetAndStopFireworks()" class="btn-active bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap">
                 停止・戻す
             </button>
         </section>
-
     </main>
 
     <footer class="bg-slate-900 border-t border-slate-800 py-1.5 px-4 text-center">
@@ -311,7 +293,6 @@
         let voiceGender = 'female';
         let wakeLock = null;
         let hasAlerted2Hours = false;
-
         let lastCelebratedHundred = 0;
 
         const NORMAL_VOLUME = 0.6;
@@ -356,9 +337,6 @@
             return totalCount === 10 || totalCount % 100 === 0;
         }
 
-        // ============================================================
-        // 100匹単位の段階的グレードアップ花火エンジン
-        // ============================================================
         const fwCanvas = document.getElementById('fireworkCanvas');
         const fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
         let fwRockets = [];
@@ -376,7 +354,6 @@
         window.addEventListener('resize', resizeFireworksCanvas);
 
         function getFireworksConfig(sokuTier) {
-            // sokuTier: 1 (100匹), 2 (200匹), 3 (300匹), 4 (400匹), 5+ (500匹以上)
             const tier = Math.max(1, Math.min(8, Math.floor(sokuTier)));
             if (tier === 1) {
                 return {
@@ -461,7 +438,6 @@
                     bannerClass: 'from-fuchsia-500 via-amber-400 to-cyan-400 text-slate-950'
                 };
             }
-            // 500匹以上（5束〜）：超豪華グランドフィナーレ
             const extra = (tier - 5) * 4;
             return {
                 tier,
@@ -498,7 +474,7 @@
             if (!banner || !box) return;
 
             const stars = '✨'.repeat(Math.min(5, sokuTier));
-            const crown = sokuTier >= 5 ? '👑 ' : sokuTier >= 3 ? '🔥 ' : '🎆 ';
+            const crown = sokuTier >= 5 ? ' ' : sokuTier >= 3 ? ' ' : ' ';
             box.className = `px-5 py-2.5 rounded-2xl bg-gradient-to-r ${cfg.bannerClass} font-black text-sm shadow-[0_0_30px_rgba(251,191,36,0.85)] border-2 border-white whitespace-nowrap text-center`;
             box.innerText = `${crown}${totalCount}匹（${sokuTier}束）達成！ ${stars}`;
 
@@ -702,7 +678,7 @@
             launchTieredFireworks(totalCount >= 100 ? totalCount : 100);
         }
 
-                const FIREWORK_TEST_SEQUENCE = [100, 200, 300, 400, 500];
+        const FIREWORK_TEST_SEQUENCE = [100, 200, 300, 400, 500];
         let fireworkTestStepIndex = 0;
 
         function updateFireworkCycleButtonLabel() {
@@ -711,7 +687,7 @@
             const nextCount = FIREWORK_TEST_SEQUENCE[fireworkTestStepIndex % FIREWORK_TEST_SEQUENCE.length];
             const nextSoku = Math.floor(nextCount / 100);
             const suffix = nextCount >= 500 ? '500匹+ / 5束〜' : `${nextCount}匹 / ${nextSoku}束`;
-            btn.innerText = `🎆 花火テスト確認（次: ${suffix}）`;
+            btn.innerText = ` 花火テスト確認（次: ${suffix}）`;
         }
 
         function cycleFireworkTest() {
@@ -720,7 +696,7 @@
             updateFireworkCycleButtonLabel();
             launchTieredFireworks(sampleTotal);
             const cfg = getFireworksConfig(Math.floor(sampleTotal / 100));
-            showToast(`🎆 ${cfg.label}（${cfg.shots}発）を再生中`);
+            showToast(` ${cfg.label} を再生中`);
         }
 
         function resetAndStopFireworks() {
@@ -733,6 +709,7 @@
         const SOUND_FILES = {
             normal: './sounds/たなごちゃん.m4a',
             start: './sounds/start.m4a',
+            doyourbest: './sounds/Doyourbest.mp3',
             katame: './sounds/katame.m4a',
             ryome: './sounds/ryome.m4a',
             tsunuke: './sounds/tsunuke.m4a',
@@ -1056,7 +1033,10 @@
 
         function startTimer(playStartSound = true, isRestore = false) {
             if (isTimerRunning) return;
-            if (playStartSound && !isRestore) playSoundKey('start', false, 'スタートします', 'normal');
+
+            if (playStartSound && !isRestore) {
+                playSoundKey('doyourbest', true, '競技開始です。頑張ってください！', 'normal');
+            }
 
             const now = Date.now();
             if (!firstActionRealTime) firstActionRealTime = now;
