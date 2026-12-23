@@ -1520,39 +1520,41 @@
             if (!voiceEnabled) return;
             try {
                 const pool = audioPools[key];
+                const useFallbackAudio = fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey];
+        
                 if (!pool || pool.length === 0 || loadErrors[key]) {
-                    if (key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
+                    if (key !== fallbackKey && useFallbackAudio) {
                         return playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                     }
                     speakText(fallbackText, isMilestone);
                     return;
                 }
-
+        
                 const idx = poolIndices[key] || 0;
                 const audio = pool[idx];
                 poolIndices[key] = (idx + 1) % AUDIO_POOL_SIZE;
-
+        
                 if (audio.error) {
                     loadErrors[key] = true;
-                    if (key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
+                    if (key !== fallbackKey && useFallbackAudio) {
                         return playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                     }
                     speakText(fallbackText, isMilestone);
                     return;
                 }
-
+        
                 if (audio.readyState === 0) {
                     audio.load();
                 }
-
+        
                 audio.pause();
                 audio.currentTime = 0;
                 audio.volume = isMilestone ? HIGHLIGHT_VOLUME : NORMAL_VOLUME;
-
+        
                 const playPromise = audio.play();
                 if (playPromise !== undefined) {
                     playPromise.catch(() => {
-                        if (key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
+                        if (key !== fallbackKey && useFallbackAudio) {
                             playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                         } else {
                             speakText(fallbackText, isMilestone);
@@ -1562,6 +1564,7 @@
             } catch (e) {
                 speakText(fallbackText, isMilestone);
             }
+        }
         }
 
         function getTodayKey(now = new Date()) {
