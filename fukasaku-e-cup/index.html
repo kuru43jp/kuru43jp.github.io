@@ -263,6 +263,32 @@
             </div>
           </li>
         </ol>
+
+        <div id="rulesAnnouncer" class="mt-4 rounded-2xl bg-slate-950/90 border border-emerald-500/30 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-sm font-black text-emerald-300 flex items-center gap-2">
+              <span>📱</span> ルール説明・携帯音声＆読み上げ
+            </h4>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btnRuleDrumSpeak" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition">
+                🔊 呼び出し＆読み上げ
+              </button>
+              <button type="button" id="btnRuleStop" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
+                停止
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+            <button type="button" data-rule-preset="0" class="rule-preset px-2.5 py-1 rounded-md bg-emerald-600 text-white">前説</button>
+            <button type="button" data-rule-preset="1" class="rule-preset px-2.5 py-1 rounded-md bg-slate-800 text-slate-200">スレ有り・匹数</button>
+            <button type="button" data-rule-preset="2" class="rule-preset px-2.5 py-1 rounded-md bg-slate-800 text-slate-200">カウンター案内</button>
+            <button type="button" data-rule-preset="3" class="rule-preset px-2.5 py-1 rounded-md bg-slate-800 text-slate-200">釣り座・準備</button>
+          </div>
+
+          <textarea id="rulePhraseInput" rows="2" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-emerald-400"></textarea>
+          <p id="ruleAnnouncerStatus" class="text-[11px] text-slate-400">待機中（クリックで着信音・通知音後に読み上げます）</p>
+        </div>
       </div>
 
       <div class="space-y-4">
@@ -591,6 +617,118 @@
       window.addEventListener('DOMContentLoaded', () => {
         runEndoOpening();
       });
+    })();
+  </script>
+  <script>
+    (function () {
+      const RULE_PRESETS = [
+        'ただいまより、第二回 深作E-CUPのルール説明を行います。まずは和気あいあいに徹しましょう！',
+        '優勝は制限時間内のタナゴ合計匹数勝負です。なお、スレ有りですので落ち着いていきましょう！',
+        '今回から大会用カウンターをご使用ください。池ポチャには十分ご注意ください！',
+        '釣り座抽選で決まった番号へ最低限の荷物で移動し、エサを付けて振り込むこと以外は自由に準備してください。'
+      ];
+      const RULE_AUDIO_SRC = './sounds/rules_drum.mp3';
+
+      const inputEl = document.getElementById('rulePhraseInput');
+      const statusEl = document.getElementById('ruleAnnouncerStatus');
+      const playBtn = document.getElementById('btnRuleDrumSpeak');
+      const stopBtn = document.getElementById('btnRuleStop');
+      const presetBtns = Array.from(document.querySelectorAll('.rule-preset'));
+
+      if (!inputEl || !playBtn) return;
+      inputEl.value = RULE_PRESETS[0];
+
+      let audioCtx = null;
+      let chimeTimer = null;
+      let speakTimer = null;
+      let customAudio = null;
+
+      function setActivePreset(idx) {
+        presetBtns.forEach((btn, i) => {
+          const active = i === idx;
+          btn.className = active
+            ? 'rule-preset px-2.5 py-1 rounded-md bg-emerald-600 text-white'
+            : 'rule-preset px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200';
+        });
+        inputEl.value = RULE_PRESETS[idx] || '';
+      }
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => setActivePreset(Number(btn.dataset.rulePreset)));
+      });
+
+      function playPhoneChime(onDone) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          onDone();
+          return;
+        }
+        audioCtx = audioCtx || new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const notes = [880, 1174.66, 880, 1318.51];
+        notes.forEach((freq, i) => {
+          const t = now + i * 0.14;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.12, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(t);
+          osc.stop(t + 0.13);
+        });
+
+        chimeTimer = setTimeout(onDone, 680);
+      }
+
+      function speakText(text) {
+        if (!('speechSynthesis' in window)) {
+          statusEl.textContent = '定型句を表示しました（この端末は音声読み上げ非対応）';
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ja-JP';
+        utter.rate = 1.03;
+        utter.pitch = 1.15;
+        utter.onstart = () => { statusEl.textContent = '読み上げ中...'; };
+        utter.onend = () => { statusEl.textContent = '読み上げ完了'; };
+        utter.onerror = () => { statusEl.textContent = '読み上げを中断しました'; };
+        window.speechSynthesis.speak(utter);
+      }
+
+      function stopAll() {
+        clearTimeout(chimeTimer);
+        clearTimeout(speakTimer);
+        if (customAudio) {
+          customAudio.pause();
+          customAudio.currentTime = 0;
+        }
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        statusEl.textContent = '停止しました';
+      }
+
+      playBtn.addEventListener('click', () => {
+        const text = inputEl.value.trim();
+        if (!text) return;
+        stopAll();
+        statusEl.textContent = '着信音・通知音再生中...';
+
+        customAudio = new Audio(RULE_AUDIO_SRC);
+        customAudio.play().then(() => {
+          statusEl.textContent = '携帯音声を再生中...';
+        }).catch(() => {
+          playPhoneChime(() => {
+            speakTimer = setTimeout(() => speakText(text), 80);
+          });
+        });
+      });
+
+      if (stopBtn) stopBtn.addEventListener('click', stopAll);
     })();
   </script>
 </body>
