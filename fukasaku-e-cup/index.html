@@ -9,9 +9,100 @@
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
     html { scroll-behavior: smooth; }
     body { font-family: 'Noto Sans JP', sans-serif; }
+    @keyframes endoWalkIn {
+      0% { transform: translateX(-140%) scaleX(1); opacity: 0; }
+      15% { opacity: 1; }
+      100% { transform: translateX(0) scaleX(1); opacity: 1; }
+    }
+    @keyframes endoBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes bubblePop {
+      0% { transform: scale(0.7) translateY(8px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .endo-walk-in {
+      animation: endoWalkIn 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .endo-bob {
+      animation: endoBob 0.38s ease-in-out infinite;
+    }
+    .endo-stop .endo-bob {
+      animation: none;
+    }
+    .bubble-pop {
+      animation: bubblePop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Opening Animation: Endo-san Walk-In -->
+  <div id="endoOpeningOverlay" class="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-sm flex flex-col items-center justify-center px-4 transition-opacity duration-500">
+    <div class="w-full max-w-xl rounded-3xl bg-gradient-to-b from-emerald-950/90 via-slate-900 to-slate-950 border border-emerald-500/40 p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+      <div class="flex items-center justify-between text-xs text-emerald-300/80 mb-4">
+        <span class="font-bold tracking-wider">第二回 深作E-CUP</span>
+        <button type="button" onclick="dismissEndoOpening(true)" class="px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition">
+          スキップ
+        </button>
+      </div>
+
+      <div class="relative h-52 sm:h-60 flex items-end justify-center border-b-2 border-emerald-500/30 pb-3">
+        <!-- Speech Bubble (appears on stop) -->
+        <div id="endoBubble" class="opacity-0 pointer-events-none absolute top-2 right-2 sm:right-8 z-20 rounded-2xl bg-amber-400 text-slate-950 font-black px-4 py-2.5 text-sm sm:text-base shadow-xl border-2 border-white">
+          「ただいまより大会を開始します！」
+        </div>
+
+        <!-- Walking Endo-san SVG Character -->
+        <div id="endoCharacter" class="endo-walk-in flex flex-col items-center">
+          <div class="endo-bob">
+            <svg viewBox="0 0 180 180" class="w-36 h-36 sm:w-44 sm:h-44 drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]" aria-label="遠藤さん">
+              <!-- Hat -->
+              <ellipse cx="90" cy="40" rx="44" ry="9" fill="#334155"/>
+              <path d="M56 40 Q62 16 90 16 Q118 16 124 40 Z" fill="#475569"/>
+              <!-- White Hair (side tufts & temples) -->
+              <path d="M63 54 Q58 64 64 74 Q68 68 68 58 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+              <path d="M117 54 Q122 64 116 74 Q112 68 112 58 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+              <!-- Head -->
+              <circle cx="90" cy="64" r="24" fill="#f1c29b" stroke="#0f172a" stroke-width="3"/>
+              <!-- White Hair (fringe under hat brim) -->
+              <path d="M67 48 Q78 55 90 49 Q102 55 113 48 Q110 42 90 42 Q70 42 67 48 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+              <!-- White Eyebrows -->
+              <path d="M71 54 Q78 51 85 54" fill="none" stroke="#f8fafc" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M95 54 Q102 51 109 54" fill="none" stroke="#f8fafc" stroke-width="2.5" stroke-linecap="round"/>
+              <!-- Glasses -->
+              <rect x="70" y="57" width="16" height="11" rx="3" fill="none" stroke="#0f172a" stroke-width="2.5"/>
+              <rect x="94" y="57" width="16" height="11" rx="3" fill="none" stroke="#0f172a" stroke-width="2.5"/>
+              <line x1="86" y1="62" x2="94" y2="62" stroke="#0f172a" stroke-width="2.5"/>
+              <!-- Subtle laugh lines -->
+              <path d="M67 62 L64 60 M113 62 L116 60" stroke="#c08d6d" stroke-width="1.5" stroke-linecap="round"/>
+              <!-- White Mustache -->
+              <path d="M75 74 Q82 69 90 73 Q98 69 105 74 Q99 78 90 76 Q81 78 75 74 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2" stroke-linejoin="round"/>
+              <!-- Smile -->
+              <path d="M82 79 Q90 85 98 79" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+              <!-- Vest / Jacket -->
+              <path d="M52 135 L62 94 L118 94 L128 135 Z" fill="#0f766e" stroke="#0f172a" stroke-width="3"/>
+              <path d="M78 94 L90 116 L102 94" fill="#f8fafc"/>
+              <!-- Legs -->
+              <rect id="endoLegL" x="68" y="135" width="16" height="36" rx="6" fill="#1e293b"/>
+              <rect id="endoLegR" x="96" y="135" width="16" height="36" rx="6" fill="#334155"/>
+            </svg>
+          </div>
+          <span class="mt-1 px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold">
+            大会委員長 遠藤さん
+          </span>
+        </div>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+        <span id="endoStatusText" class="font-bold text-emerald-300">遠藤さんが入場中...</span>
+        <button type="button" onclick="replayEndoOpening()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">
+          🔊 もう一度再生
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Header / Navigation -->
   <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur sticky top-0 z-30">
@@ -49,12 +140,15 @@
     <!-- Hero -->
     <section class="rounded-3xl bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950/60 border border-emerald-700/40 p-5 sm:p-7 shadow-xl space-y-4">
       <div class="rounded-2xl overflow-hidden border border-amber-400/30 bg-slate-950 shadow-lg">
-        <img src="./images/banner_e_cup_2027.jpeg" alt="2027年 第2回 深作E-CUP 横断幕" class="w-full aspect-[21/9] object-cover block">
+        <img src="./images/banner_e_cup_2027.jpg" alt="2027年 第2回 深作E-CUP 横断幕" class="w-full aspect-[21/9] object-cover block">
       </div>
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-bold">
         <span>🎍 2027年1月3日（日）開催</span>
         <span class="text-amber-200/70">※積雪延期</span>
       </div>
+      <h2 class="text-2xl sm:text-4xl font-black tracking-tight">
+        第二回 深作E-CUP
+      </h2>
       <p class="text-sm sm:text-base text-slate-300 leading-relaxed mb-4">
         09:00〜12:00予定（多少前後する場合があります）。会場はヒメプラ。<br class="hidden sm:inline">
         和気あいあいに徹して、新春タナゴ釣りを楽しみましょう！
@@ -63,7 +157,7 @@
         <span class="text-base leading-none mt-0.5">🎁</span>
         <div>
           <span class="font-bold text-amber-300">参加者の皆さまへ（ご準備）：</span>
-          お楽しみ抽選会の景品として、<strong class="text-white">タナゴ釣りに関係する不要なもの</strong>をご持参ください。当日<strong class="text-white">阿部さん</strong>にお渡しください。
+          お楽しみ抽選会の景品として、<strong class="text-white">タナゴ釣りに関係する不要なもの</strong>をご持参ください。当日は<strong class="text-white">阿部さん</strong>にお渡しください。
         </div>
       </div>
     </section>
@@ -395,5 +489,109 @@
     第二回 深作E-CUP 運営事務局（2027年1月3日 開催）
   </footer>
 
+  <script>
+    (function () {
+      const SOUND_START_SRC = './sounds/taikaikaisi.m4a';
+      let openingAudio = null;
+      let dismissTimer = null;
+      let stopTimer = null;
+
+      function speakStartAnnouncement() {
+        const text = '大会開始です。第二回 深作E-CUP、スタートします！';
+        let playedAudio = false;
+        try {
+          if (!openingAudio) {
+            openingAudio = new Audio(SOUND_START_SRC);
+            openingAudio.preload = 'auto';
+          }
+          openingAudio.currentTime = 0;
+          openingAudio.volume = 1.0;
+          const p = openingAudio.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { playedAudio = true; }).catch(() => {
+              fallbackSpeech(text);
+            });
+          } else {
+            playedAudio = true;
+          }
+        } catch (e) {
+          fallbackSpeech(text);
+        }
+        if (!playedAudio && 'speechSynthesis' in window) {
+          // 音声ファイルが未配置・ブロック時の保険として短い遅延でチェック
+          setTimeout(() => {
+            if (openingAudio && openingAudio.paused && openingAudio.currentTime === 0) {
+              fallbackSpeech(text);
+            }
+          }, 450);
+        }
+      }
+
+      function fallbackSpeech(text) {
+        if (!('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'ja-JP';
+          u.rate = 1.05;
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      }
+
+      function dismissEndoOpening(immediate) {
+        clearTimeout(stopTimer);
+        clearTimeout(dismissTimer);
+        const overlay = document.getElementById('endoOpeningOverlay');
+        if (!overlay) return;
+        overlay.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => {
+          overlay.classList.add('hidden');
+        }, immediate ? 150 : 500);
+      }
+
+      function runEndoOpening() {
+        clearTimeout(stopTimer);
+        clearTimeout(dismissTimer);
+        const overlay = document.getElementById('endoOpeningOverlay');
+        const charEl = document.getElementById('endoCharacter');
+        const bubble = document.getElementById('endoBubble');
+        const statusText = document.getElementById('endoStatusText');
+        if (!overlay || !charEl) return;
+
+        overlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        if (bubble) {
+          bubble.classList.remove('bubble-pop');
+          bubble.classList.add('opacity-0');
+        }
+        if (statusText) statusText.textContent = '遠藤さんが入場中...';
+
+        charEl.classList.remove('endo-stop', 'endo-walk-in');
+        void charEl.offsetWidth;
+        charEl.classList.add('endo-walk-in');
+
+        stopTimer = setTimeout(() => {
+          charEl.classList.add('endo-stop');
+          if (statusText) statusText.textContent = '大会開始！';
+          if (bubble) {
+            bubble.classList.remove('opacity-0');
+            void bubble.offsetWidth;
+            bubble.classList.add('bubble-pop');
+          }
+          speakStartAnnouncement();
+        }, 1400);
+
+        dismissTimer = setTimeout(() => {
+          dismissEndoOpening(false);
+        }, 4600);
+      }
+
+      window.dismissEndoOpening = dismissEndoOpening;
+      window.replayEndoOpening = runEndoOpening;
+
+      window.addEventListener('DOMContentLoaded', () => {
+        runEndoOpening();
+      });
+    })();
+  </script>
 </body>
 </html>
