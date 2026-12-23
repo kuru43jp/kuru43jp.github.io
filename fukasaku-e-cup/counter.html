@@ -1520,41 +1520,41 @@
             if (!voiceEnabled) return;
             try {
                 const pool = audioPools[key];
-                const useFallbackAudio = fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey];
-        
+                const hasFallbackAudio = Boolean(fallbackKey) && Array.isArray(audioPools[fallbackKey]) && audioPools[fallbackKey].length > 0 && !loadErrors[fallbackKey];
+
                 if (!pool || pool.length === 0 || loadErrors[key]) {
-                    if (key !== fallbackKey && useFallbackAudio) {
+                    if (key !== fallbackKey && hasFallbackAudio) {
                         return playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                     }
                     speakText(fallbackText, isMilestone);
                     return;
                 }
-        
+
                 const idx = poolIndices[key] || 0;
                 const audio = pool[idx];
                 poolIndices[key] = (idx + 1) % AUDIO_POOL_SIZE;
-        
+
                 if (audio.error) {
                     loadErrors[key] = true;
-                    if (key !== fallbackKey && useFallbackAudio) {
+                    if (key !== fallbackKey && hasFallbackAudio) {
                         return playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                     }
                     speakText(fallbackText, isMilestone);
                     return;
                 }
-        
+
                 if (audio.readyState === 0) {
                     audio.load();
                 }
-        
+
                 audio.pause();
                 audio.currentTime = 0;
                 audio.volume = isMilestone ? HIGHLIGHT_VOLUME : NORMAL_VOLUME;
-        
+
                 const playPromise = audio.play();
                 if (playPromise !== undefined) {
                     playPromise.catch(() => {
-                        if (key !== fallbackKey && useFallbackAudio) {
+                        if (key !== fallbackKey && hasFallbackAudio) {
                             playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                         } else {
                             speakText(fallbackText, isMilestone);
@@ -1564,7 +1564,6 @@
             } catch (e) {
                 speakText(fallbackText, isMilestone);
             }
-        }
         }
 
         function getTodayKey(now = new Date()) {
@@ -1670,10 +1669,10 @@
             if (announce && prevPhase !== tournamentPhase && lastAnnouncedPhase !== tournamentPhase) {
                 lastAnnouncedPhase = tournamentPhase;
                 if (tournamentPhase === "running") {
-                    playSoundKey('start', true, '大会開始です', 'normal');
+                    playSoundKey('start', true, '大会開始です', null);
                     showToast('📢 大会開始が同期されました（カウント0リセット・有効）！');
                 } else if (tournamentPhase === "ended") {
-                    playSoundKey('end', true, '大会終了です', 'normal');
+                    playSoundKey('end', true, '大会終了です', null);
                     showToast('⏹ 大会終了が同期されました（次の開始まで停止・非表示）！');
                 }
             }
@@ -1782,7 +1781,7 @@
             await resetAllCountsToZero({ syncCloud: false, notify: false });
             await pushScheduleToCloud();
 
-            playSoundKey('start', true, '大会開始です', 'normal');
+            playSoundKey('start', true, '大会開始です', null);
             showToast('📢 大会開始！カウンターを0にリセットしました');
         }
 
@@ -1804,7 +1803,7 @@
                 sessionKey: currentSessionKey
             }, { force: true, announce: false });
             await pushScheduleToCloud();
-            playSoundKey('end', true, '大会終了です', 'normal');
+            playSoundKey('end', true, '大会終了です', null);
             showToast('⏹ 大会終了（次の開始まで操作不可・非表示）を同期しました！');
         }
 
@@ -1816,7 +1815,9 @@
             const topList = sorted.slice(0, RANKING_VOICE_TOP_N);
             const parts = ["残り時間5分前です。現在の上位3名を発表します。"];
             topList.forEach((p, idx) => {
-                parts.push(`${idx + 1}位、${p.name}さん、${getTotalCount(p)}匹。`);
+                const rank = idx + 1;
+                const total = getTotalCount(p);
+                parts.push(`${rank}位、${p.name}さん、${total}匹。`);
             });
             return parts.join(" ");
         }
@@ -1884,7 +1885,7 @@
                     });
                     if (lastAnnouncedPhase !== "running") {
                         lastAnnouncedPhase = "running";
-                        playSoundKey('start', true, '大会開始です', 'normal');
+                        playSoundKey('start', true, '大会開始です', null);
                         showToast('📢 開始時刻になりました（カウンター0リセット・有効）！');
                     }
                 }
@@ -1901,7 +1902,7 @@
                 saveLocalSchedule(getCurrentScheduleSnapshot());
                 if (lastAnnouncedPhase !== "ended") {
                     lastAnnouncedPhase = "ended";
-                    playSoundKey('end', true, '大会終了です', 'normal');
+                    playSoundKey('end', true, '大会終了です', null);
                     showToast('⏹ 終了時刻になりました（次の開始まで操作不可・非表示）！');
                 }
             }
