@@ -718,6 +718,7 @@
         '3soku': './sounds/3soku.m4a',
         '4soku': './sounds/4soku.m4a',
         '5soku': './sounds/5soku.m4a'
+        break1: './sounds/break.mp4'
     };
 
     const audioPools = {};
@@ -1070,8 +1071,8 @@
 
             if (secondsElapsed >= 7200 && !hasAlerted2Hours) {
                 hasAlerted2Hours = true;
-                speakText("経過時間が2時間になりました。そろそろ休憩をとりましょう", true);
-                showToast("経過2時間：休憩をとりましょう");
+                playSoundKey('break1', true, '休憩をとりましょう', 'normal');
+                showToast('経過2時間：休憩をとりましょう');
             }
             saveStateToStorage();
         }, 1000);
