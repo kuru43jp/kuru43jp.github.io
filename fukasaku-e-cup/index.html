@@ -193,6 +193,11 @@
           <span>🏆</span> 表彰・賞品
         </h3>
         <p class="text-xs text-slate-400">制限時間内にタナゴの合計匹数が1番多かった方がチャンピオンとなります。</p>
+
+        <div class="rounded-xl overflow-hidden border border-amber-400/35 bg-slate-950">
+          <img src="./cup.jpeg" alt="優勝カップ" class="w-full h-40 object-cover block">
+        </div>
+
         <ul class="space-y-2.5 text-sm">
           <li class="rounded-xl bg-gradient-to-r from-amber-500/20 to-slate-950 border border-amber-400/40 px-4 py-2.5 flex items-center justify-between">
             <span class="font-bold text-amber-300">🥇 優勝者</span>
@@ -232,7 +237,7 @@
         <li class="py-2.5 flex gap-3 sm:gap-5 bg-emerald-500/10 -mx-2 px-2 rounded-lg"><span class="font-mono font-black text-emerald-300 w-12 shrink-0">09:30</span><span class="font-black text-emerald-200">競技開始 <span class="text-xs font-normal text-slate-300">（大会用カウンターから遠藤さんの音声で合図）</span></span></li>
         <li class="py-2.5 flex gap-3 sm:gap-5 bg-rose-500/10 -mx-2 px-2 rounded-lg mt-1"><span class="font-mono font-black text-rose-300 w-12 shrink-0">11:00</span><span class="font-black text-rose-200">競技終了 <span class="text-xs font-normal text-slate-300">（大会用カウンターから遠藤さんの音声で合図）</span></span></li>
         <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">11:15</span><span>結果集計 <span class="text-xs text-slate-400">（hiroさん）</span></span></li>
-        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-amber-300 w-12 shrink-0">11:30</span><span class="font-bold">表彰式 <span class="text-xs font-normal text-slate-400">（プレゼンテーター：遠藤さん）</span></span></li>
+        <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-amber-300 w-12 shrink-0">11:30</span><span class="font-bold">表彰式 ・優勝カップ授与<span class="text-xs font-normal text-slate-400">（プレゼンテーター：遠藤さん）</span></span></li>
         <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-amber-300 w-12 shrink-0">11:35</span><span>侍賞とペンキ屋賞の抽選会 <span class="text-xs text-slate-400">（抽選ルーレットで抽選します）</span></span></li>
         <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-amber-300 w-12 shrink-0">11:40</span><span>お楽しみ抽選会 <span class="text-xs text-slate-400">（阿部さん）</span></span></li>
         <li class="py-2.5 flex gap-3 sm:gap-5"><span class="font-mono font-bold text-emerald-400 w-12 shrink-0">12:00</span><span>閉会式 <span class="text-xs text-slate-400">（マツダさん）</span></span></li>
@@ -386,7 +391,7 @@
         <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">14</span><span>ホシさん</span></div>
         <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">15</span><span>中西さん</span></div>
         <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">16</span><span>原さん</span></div>
-        <div class="rounded-lg bg-slate-950/40 border border-dashed border-slate-800 px-3 py-2 flex items-center gap-2 text-slate-600"><span class="font-mono text-xs">17</span><span>空き</span></div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 flex items-center gap-2"><span class="font-mono text-xs text-emerald-400">17</span><span>侍さん</span></div>
         <div class="rounded-lg bg-slate-950/40 border border-dashed border-slate-800 px-3 py-2 flex items-center gap-2 text-slate-600"><span class="font-mono text-xs">18</span><span>空き</span></div>
         <div class="rounded-lg bg-slate-950/40 border border-dashed border-slate-800 px-3 py-2 flex items-center gap-2 text-slate-600"><span class="font-mono text-xs">19</span><span>空き</span></div>
         <div class="rounded-lg bg-slate-950/40 border border-dashed border-slate-800 px-3 py-2 flex items-center gap-2 text-slate-600"><span class="font-mono text-xs">20</span><span>空き</span></div>
@@ -544,7 +549,6 @@
           fallbackSpeech(text);
         }
         if (!playedAudio && 'speechSynthesis' in window) {
-          // 音声ファイルが未配置・ブロック時の保険として短い遅延でチェック
           setTimeout(() => {
             if (openingAudio && openingAudio.paused && openingAudio.currentTime === 0) {
               fallbackSpeech(text);
@@ -733,3 +737,4 @@
   </script>
 </body>
 </html>
+
