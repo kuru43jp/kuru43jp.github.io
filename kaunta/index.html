@@ -16,7 +16,7 @@
             --cat-font-size: clamp(1.125rem, calc(1.5rem / var(--font-scale)), 1.5rem);
         }
         body {
-            font-family: 'Noto Sans JP', sans-serif;
+            font-family: 'Noto+Sans+JP', sans-serif;
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
             overflow: hidden;
@@ -74,12 +74,51 @@
         .pulse-effect {
             animation: pulse-ring 3s infinite ease-in-out;
         }
+        @keyframes screen-shake-light {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-3px, 2px); }
+            40% { transform: translate(3px, -2px); }
+            60% { transform: translate(-2px, -2px); }
+            80% { transform: translate(2px, 2px); }
+        }
+        @keyframes screen-shake-heavy {
+            0%, 100% { transform: translate(0, 0); }
+            15% { transform: translate(-7px, 5px); }
+            30% { transform: translate(7px, -6px); }
+            45% { transform: translate(-6px, -4px); }
+            60% { transform: translate(6px, 5px); }
+            75% { transform: translate(-4px, 3px); }
+            90% { transform: translate(4px, -3px); }
+        }
+        .shake-light { animation: screen-shake-light 0.45s ease-in-out 2; }
+        .shake-heavy { animation: screen-shake-heavy 0.55s ease-in-out 4; }
+        @keyframes fw-shake {
+            0%, 100% { transform: translate(0, 0); }
+            15% { transform: translate(-6px, 4px); }
+            30% { transform: translate(6px, -5px); }
+            45% { transform: translate(-5px, -3px); }
+            60% { transform: translate(5px, 4px); }
+            75% { transform: translate(-3px, 2px); }
+            90% { transform: translate(3px, -2px); }
+        }
+        .fw-shake-active { animation: fw-shake 0.5s ease-in-out 2; }
+        @keyframes fw-banner-pop {
+            0% { opacity: 0; transform: translate(-50%, -18px) scale(0.82); }
+            18% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+            82% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -12px) scale(0.95); }
+        }
+        .fw-banner-anim { animation: fw-banner-pop 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white" id="appBody">
 
     <!-- 節目（10匹・100匹ごと）花火演出キャンバス -->
     <canvas id="fireworkCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-40 hidden"></canvas>
+    <div id="flashOverlay" class="fixed inset-0 bg-white pointer-events-none z-40 opacity-0 transition-opacity duration-150"></div>
+    <div id="fireworksBanner" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
+        <div id="fireworksBannerBox" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-amber-300 to-emerald-400 text-slate-950 font-black text-sm shadow-xl border-2 border-white whitespace-nowrap text-center"></div>
+    </div>
 
     <!-- Header Bar -->
     <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 px-3 py-2 sticky top-0 z-20 flex items-center justify-between gap-1">
@@ -220,6 +259,15 @@
             </button>
         </section>
 
+        <section class="bg-slate-900/95 border border-amber-700/50 rounded-xl p-2 flex items-center gap-1.5">
+            <button id="fireworkCycleBtn" onclick="cycleFireworkTest()" class="btn-active flex-1 bg-amber-700/80 hover:bg-amber-600 border border-amber-400/60 text-amber-100 font-bold py-1.5 px-3 rounded-lg text-[11px] shadow whitespace-nowrap">
+                🎆 花火テスト確認（次: 100匹 / 1束）
+            </button>
+            <button onclick="resetAndStopFireworks()" class="btn-active bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap">
+                停止・戻す
+            </button>
+        </section>
+
     </main>
 
     <footer class="bg-slate-900 border-t border-slate-800 py-1.5 px-4 text-center">
@@ -262,12 +310,7 @@
         let voiceGender = 'female';
         let wakeLock = null;
         let hasAlerted2Hours = false;
-
-        let fwAnimId = null;
-        let fwParticles = [];
-        let fwFlashes = [];
-        let fwEndTime = 0;
-        let fwSubTimers = [];
+        let lastCelebratedHundred = 0;
 
         const NORMAL_VOLUME = 0.6;
         const HIGHLIGHT_VOLUME = 1.0;
@@ -311,136 +354,376 @@
             return totalCount === 10 || totalCount % 100 === 0;
         }
 
-        function createFirework(x, y, baseHue) {
-            fwFlashes.push({
-                x, y, radius: 8, maxRadius: 95, alpha: 0.95, hue: baseHue
+        // ============================================================
+        // 100匹単位の段階的グレードアップ花火エンジン
+        // ============================================================
+        const fwCanvas = document.getElementById('fireworkCanvas');
+        const fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
+        let fwRockets = [];
+        let fwParticles = [];
+        let fwFlashAlpha = 0;
+        let fwAnimFrameId = null;
+        let fwLaunchTimers = [];
+        let fwTestTier = 1;
+
+        function resizeFireworksCanvas() {
+            if (!fwCanvas) return;
+            fwCanvas.width = window.innerWidth;
+            fwCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeFireworksCanvas);
+
+        function getFireworksConfig(sokuTier) {
+            const tier = Math.max(1, Math.min(8, Math.floor(sokuTier)));
+            if (tier === 1) {
+                return {
+                    tier,
+                    label: '100匹達成（1束）5発ベーシック',
+                    rockets: 5,
+                    intervalMs: 260,
+                    particlesPerBurst: 55,
+                    burstRadiusScale: 1.0,
+                    doubleRingRatio: 0.0,
+                    flashIntensity: 0.08,
+                    shake: false,
+                    trailLength: 6,
+                    palettes: [
+                        ['#34d399', '#6ee7b7', '#fde047'],
+                        ['#fbbf24', '#fef08a', '#ffffff'],
+                        ['#38bdf8', '#bae6fd', '#fde047']
+                    ],
+                    bannerClass: 'from-emerald-400 via-amber-300 to-emerald-400 text-slate-950'
+                };
+            }
+            if (tier === 2) {
+                return {
+                    tier,
+                    label: '200匹達成（2束）9発・大玉＆二重輪（菊花火風）',
+                    rockets: 9,
+                    intervalMs: 210,
+                    particlesPerBurst: 80,
+                    burstRadiusScale: 1.2,
+                    doubleRingRatio: 0.45,
+                    flashIntensity: 0.14,
+                    shake: false,
+                    trailLength: 8,
+                    palettes: [
+                        ['#fbbf24', '#f59e0b', '#fef08a', '#ffffff'],
+                        ['#34d399', '#2dd4bf', '#a7f3d0', '#fde047'],
+                        ['#fb7185', '#fda4af', '#fef08a'],
+                        ['#60a5fa', '#93c5fd', '#ffffff']
+                    ],
+                    bannerClass: 'from-amber-400 via-yellow-300 to-amber-500 text-slate-950'
+                };
+            }
+            if (tier === 3) {
+                return {
+                    tier,
+                    label: '300匹達成（3束）14発・スターマイン＆閃光＆軽振動',
+                    rockets: 14,
+                    intervalMs: 165,
+                    particlesPerBurst: 105,
+                    burstRadiusScale: 1.38,
+                    doubleRingRatio: 0.7,
+                    flashIntensity: 0.22,
+                    shake: true,
+                    trailLength: 10,
+                    palettes: [
+                        ['#f43f5e', '#fb7185', '#fde047', '#ffffff'],
+                        ['#f59e0b', '#fbbf24', '#fef08a', '#34d399'],
+                        ['#a855f7', '#e879f9', '#f0abfc', '#ffffff'],
+                        ['#06b6d4', '#38bdf8', '#bae6fd', '#fde047']
+                    ],
+                    bannerClass: 'from-rose-500 via-amber-400 to-rose-500 text-white'
+                };
+            }
+            if (tier === 4) {
+                return {
+                    tier,
+                    label: '400匹達成（4束）20発・レインボー＆大輪二重炸裂＆連打',
+                    rockets: 20,
+                    intervalMs: 130,
+                    particlesPerBurst: 130,
+                    burstRadiusScale: 1.55,
+                    doubleRingRatio: 0.85,
+                    flashIntensity: 0.30,
+                    shake: true,
+                    trailLength: 12,
+                    palettes: [
+                        ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'],
+                        ['#fde047', '#facc15', '#ffffff', '#fb923c'],
+                        ['#ec4899', '#f472b6', '#38bdf8', '#a7f3d0'],
+                        ['#10b981', '#fbbf24', '#f43f5e', '#ffffff']
+                    ],
+                    bannerClass: 'from-fuchsia-500 via-amber-400 to-cyan-400 text-slate-950'
+                };
+            }
+            const extra = (tier - 5) * 4;
+            return {
+                tier,
+                label: `500匹以上（${tier}束）${28 + extra}発・グランドフィナーレ`,
+                rockets: 28 + extra,
+                intervalMs: 100,
+                particlesPerBurst: 160,
+                burstRadiusScale: 1.75,
+                doubleRingRatio: 1.0,
+                flashIntensity: 0.38,
+                shake: true,
+                trailLength: 14,
+                palettes: [
+                    ['#fde047', '#fbbf24', '#f59e0b', '#ffffff', '#fef9c3'],
+                    ['#f43f5e', '#fb923c', '#fde047', '#34d399', '#38bdf8', '#c084fc'],
+                    ['#ffffff', '#fde047', '#38bdf8', '#f472b6'],
+                    ['#fbbf24', '#ef4444', '#10b981', '#ffffff']
+                ],
+                bannerClass: 'from-amber-300 via-white to-amber-400 text-slate-950'
+            };
+        }
+
+        function triggerBodyShake() {
+            const body = document.getElementById('appBody');
+            if (!body) return;
+            body.classList.remove('fw-shake-active');
+            void body.offsetWidth;
+            body.classList.add('fw-shake-active');
+        }
+
+        function showFireworksBanner(totalCount, sokuTier, cfg) {
+            const banner = document.getElementById('fireworksBanner');
+            const box = document.getElementById('fireworksBannerBox');
+            if (!banner || !box) return;
+
+            const stars = '✨'.repeat(Math.min(5, sokuTier));
+            const crown = sokuTier >= 5 ? '👑 ' : sokuTier >= 3 ? '🔥 ' : '🎆 ';
+            box.className = `px-5 py-2.5 rounded-2xl bg-gradient-to-r ${cfg.bannerClass} font-black text-sm shadow-[0_0_30px_rgba(251,191,36,0.85)] border-2 border-white whitespace-nowrap text-center`;
+            box.innerText = `${crown}${totalCount}匹（${sokuTier}束）達成！ ${stars}`;
+
+            banner.classList.remove('hidden', 'fw-banner-anim');
+            void banner.offsetWidth;
+            banner.classList.add('fw-banner-anim');
+        }
+
+        function stopFireworks() {
+            fwLaunchTimers.forEach(id => clearTimeout(id));
+            fwLaunchTimers = [];
+            if (fwAnimFrameId) {
+                cancelAnimationFrame(fwAnimFrameId);
+                fwAnimFrameId = null;
+            }
+            fwRockets = [];
+            fwParticles = [];
+            fwFlashAlpha = 0;
+            const flashEl = document.getElementById('flashOverlay');
+            if (flashEl) flashEl.style.opacity = '0';
+            const banner = document.getElementById('fireworksBanner');
+            if (banner) banner.classList.add('hidden');
+            if (fwCanvas && fwCtx) {
+                fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+                fwCanvas.classList.add('hidden');
+            }
+        }
+
+        function spawnFwRocket(cfg, isCrown = false) {
+            if (!fwCanvas) return;
+            const w = fwCanvas.width;
+            const h = fwCanvas.height;
+            const palette = cfg.palettes[Math.floor(Math.random() * cfg.palettes.length)];
+            fwRockets.push({
+                x: (0.14 + Math.random() * 0.72) * w,
+                y: h + 10,
+                targetY: (isCrown ? 0.26 : (0.15 + Math.random() * 0.34)) * h,
+                vy: -(isCrown ? 11.4 : (7.8 + Math.random() * 3.8)),
+                color: isCrown ? '#fde047' : palette[0],
+                palette,
+                cfg,
+                isCrown,
+                history: []
             });
+        }
 
-            const mainCount = 48;
-            for (let i = 0; i < mainCount; i++) {
-                const angle = (Math.PI * 2 * i) / mainCount + (Math.random() - 0.5) * 0.08;
-                const speed = 2.4 + Math.random() * 4.6;
-                const hue = (baseHue + (Math.random() * 36 - 18) + 360) % 360;
+        function explodeFwRocket(r) {
+            const cfg = r.cfg;
+            fwFlashAlpha = Math.max(fwFlashAlpha, cfg.flashIntensity * (r.isCrown ? 1.35 : 0.75));
+            const flashEl = document.getElementById('flashOverlay');
+            if (flashEl) flashEl.style.opacity = String(Math.min(0.9, fwFlashAlpha));
+
+            const count = r.isCrown ? 120 : cfg.particlesPerBurst;
+            const scale = r.isCrown ? 1.9 : cfg.burstRadiusScale;
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.12;
+                const speed = (1.6 + Math.random() * 4.6) * scale;
+                const color = r.palette[i % r.palette.length];
                 fwParticles.push({
-                    x, y, prevX: x, prevY: y,
+                    x: r.x,
+                    y: r.y,
                     vx: Math.cos(angle) * speed,
                     vy: Math.sin(angle) * speed,
-                    gravity: 0.075, drag: 0.965, alpha: 1,
-                    decay: 0.015 + Math.random() * 0.01,
-                    size: 2.2 + Math.random() * 1.4,
-                    hue, lightness: 65, twinkle: false, trail: true
+                    alpha: 1,
+                    decay: r.isCrown ? (0.008 + Math.random() * 0.006) : (0.012 + Math.random() * 0.012),
+                    size: r.isCrown ? 3.4 : (2.1 + scale * 0.55),
+                    color,
+                    trail: []
                 });
             }
 
-            const sparkCount = 42;
-            for (let i = 0; i < sparkCount; i++) {
-                const angle = Math.random() * Math.PI * 2;
-                const speed = 1.0 + Math.random() * 5.2;
-                fwParticles.push({
-                    x, y, prevX: x, prevY: y,
-                    vx: Math.cos(angle) * speed,
-                    vy: Math.sin(angle) * speed,
-                    gravity: 0.095, drag: 0.95, alpha: 1,
-                    decay: 0.014 + Math.random() * 0.012,
-                    size: 1.2 + Math.random() * 1.0,
-                    hue: (baseHue + 35) % 360, lightness: 82, twinkle: true, trail: false
-                });
+            if (!r.isCrown && Math.random() < cfg.doubleRingRatio) {
+                const ringCount = Math.round(cfg.particlesPerBurst * 0.55);
+                for (let i = 0; i < ringCount; i++) {
+                    const angle = (Math.PI * 2 * i) / ringCount;
+                    const speed = 5.4 * scale;
+                    fwParticles.push({
+                        x: r.x,
+                        y: r.y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        alpha: 1,
+                        decay: 0.016,
+                        size: 2.4,
+                        color: '#fef08a',
+                        trail: []
+                    });
+                }
             }
+        }
+
+        function launchTieredFireworks(totalCount) {
+            stopFireworks();
+            resizeFireworksCanvas();
+            if (!fwCanvas || !fwCtx) return;
+            fwCanvas.classList.remove('hidden');
+
+            const sokuTier = Math.max(1, Math.floor(totalCount / 100));
+            const cfg = getFireworksConfig(sokuTier);
+            fwTestTier = cfg.tier;
+
+            showFireworksBanner(totalCount, sokuTier, cfg);
+            if (cfg.shake) triggerBodyShake();
+
+            const crownCount = cfg.tier >= 5 ? 3 : 0;
+            const regularCount = Math.max(1, cfg.rockets - crownCount);
+            for (let i = 0; i < regularCount; i++) {
+                fwLaunchTimers.push(setTimeout(() => spawnFwRocket(cfg, false), i * cfg.intervalMs));
+            }
+            if (crownCount > 0) {
+                const crownStart = regularCount * cfg.intervalMs + 220;
+                for (let c = 0; c < crownCount; c++) {
+                    fwLaunchTimers.push(setTimeout(() => {
+                        spawnFwRocket(cfg, true);
+                        if (cfg.shake) triggerBodyShake();
+                    }, crownStart + c * 260));
+                }
+            }
+
+            const startedAt = performance.now();
+            const maxMs = cfg.rockets * cfg.intervalMs + 3400;
+
+            function loop(now) {
+                fwCtx.globalCompositeOperation = 'source-over';
+                fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+                fwCtx.globalCompositeOperation = 'lighter';
+
+                if (fwFlashAlpha > 0) {
+                    fwFlashAlpha = Math.max(0, fwFlashAlpha - 0.035);
+                    const flashEl = document.getElementById('flashOverlay');
+                    if (flashEl) flashEl.style.opacity = String(fwFlashAlpha);
+                }
+
+                for (let i = fwRockets.length - 1; i >= 0; i--) {
+                    const r = fwRockets[i];
+                    r.history.push({ x: r.x, y: r.y });
+                    if (r.history.length > cfg.trailLength) r.history.shift();
+                    r.y += r.vy;
+                    r.vy *= 0.985;
+
+                    fwCtx.strokeStyle = r.color;
+                    fwCtx.lineWidth = 2.2;
+                    fwCtx.beginPath();
+                    r.history.forEach((p, idx) => {
+                        if (idx === 0) fwCtx.moveTo(p.x, p.y);
+                        else fwCtx.lineTo(p.x, p.y);
+                    });
+                    fwCtx.stroke();
+
+                    if (r.y <= r.targetY || r.vy >= -1.2) {
+                        explodeFwRocket(r);
+                        fwRockets.splice(i, 1);
+                    }
+                }
+
+                for (let i = fwParticles.length - 1; i >= 0; i--) {
+                    const pt = fwParticles[i];
+                    pt.trail.push({ x: pt.x, y: pt.y });
+                    if (pt.trail.length > Math.max(3, Math.floor(cfg.trailLength * 0.6))) pt.trail.shift();
+
+                    pt.x += pt.vx;
+                    pt.y += pt.vy;
+                    pt.vx *= 0.972;
+                    pt.vy = pt.vy * 0.972 + 0.095;
+                    pt.alpha -= pt.decay;
+
+                    if (pt.alpha <= 0) {
+                        fwParticles.splice(i, 1);
+                        continue;
+                    }
+
+                    fwCtx.globalAlpha = Math.max(0, pt.alpha);
+                    fwCtx.strokeStyle = pt.color;
+                    fwCtx.lineWidth = Math.max(1.2, pt.size * 0.7);
+                    fwCtx.beginPath();
+                    pt.trail.forEach((p, idx) => {
+                        if (idx === 0) fwCtx.moveTo(p.x, p.y);
+                        else fwCtx.lineTo(p.x, p.y);
+                    });
+                    fwCtx.stroke();
+
+                    fwCtx.fillStyle = pt.color;
+                    fwCtx.beginPath();
+                    fwCtx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                    fwCtx.fill();
+                }
+
+                fwCtx.globalAlpha = 1;
+
+                if (now - startedAt < maxMs || fwRockets.length > 0 || fwParticles.length > 0) {
+                    fwAnimFrameId = requestAnimationFrame(loop);
+                } else {
+                    stopFireworks();
+                }
+            }
+            fwAnimFrameId = requestAnimationFrame(loop);
         }
 
         function triggerFireworks(totalCount = 0) {
             if (totalCount > 0 && !isMilestoneCount(totalCount)) return;
+            launchTieredFireworks(totalCount >= 100 ? totalCount : 100);
+        }
 
-            const canvas = document.getElementById('fireworkCanvas');
-            if (!canvas) return;
+        const FIREWORK_TEST_SEQUENCE = [100, 200, 300, 400, 500];
+        let fireworkTestStepIndex = 0;
 
-            fwSubTimers.forEach((id) => clearTimeout(id));
-            fwSubTimers = [];
+        function updateFireworkCycleButtonLabel() {
+            const btn = document.getElementById('fireworkCycleBtn');
+            if (!btn) return;
+            const nextCount = FIREWORK_TEST_SEQUENCE[fireworkTestStepIndex % FIREWORK_TEST_SEQUENCE.length];
+            const nextSoku = Math.floor(nextCount / 100);
+            const suffix = nextCount >= 500 ? '500匹+ / 5束〜' : `${nextCount}匹 / ${nextSoku}束`;
+            btn.innerText = `🎆 花火テスト確認（次: ${suffix}）`;
+        }
 
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            const width = window.innerWidth;
-            const height = window.innerHeight;
-            canvas.width = Math.floor(width * dpr);
-            canvas.height = Math.floor(height * dpr);
+        function cycleFireworkTest() {
+            const sampleTotal = FIREWORK_TEST_SEQUENCE[fireworkTestStepIndex % FIREWORK_TEST_SEQUENCE.length];
+            fireworkTestStepIndex = (fireworkTestStepIndex + 1) % FIREWORK_TEST_SEQUENCE.length;
+            updateFireworkCycleButtonLabel();
+            launchTieredFireworks(sampleTotal);
+            const cfg = getFireworksConfig(Math.floor(sampleTotal / 100));
+            showToast(`🎆 ${cfg.label}（${cfg.rockets}発）を再生中`);
+        }
 
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-            canvas.classList.remove('hidden');
-            fwParticles = [];
-            fwFlashes = [];
-
-            const startHue = (totalCount * 37 + Math.floor(Math.random() * 60)) % 360;
-            createFirework(width * 0.5, height * 0.34, startHue);
-
-            const subId = setTimeout(() => {
-                const c = document.getElementById('fireworkCanvas');
-                if (c && !c.classList.contains('hidden')) {
-                    createFirework(width * 0.28, height * 0.28, (startHue + 110) % 360);
-                    createFirework(width * 0.72, height * 0.30, (startHue + 220) % 360);
-                }
-            }, 250);
-            fwSubTimers.push(subId);
-
-            fwEndTime = performance.now() + 1800;
-            if (fwAnimId) cancelAnimationFrame(fwAnimId);
-
-            function render(now) {
-                ctx.globalCompositeOperation = 'destination-out';
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-                ctx.fillRect(0, 0, width, height);
-                ctx.globalCompositeOperation = 'lighter';
-
-                for (let i = fwFlashes.length - 1; i >= 0; i--) {
-                    const f = fwFlashes[i];
-                    f.radius += (f.maxRadius - f.radius) * 0.22;
-                    f.alpha -= 0.065;
-                    if (f.alpha <= 0) { fwFlashes.splice(i, 1); continue; }
-                    const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius);
-                    grad.addColorStop(0, `hsla(${f.hue}, 100%, 90%, ${f.alpha})`);
-                    grad.addColorStop(0.4, `hsla(${f.hue}, 100%, 60%, ${f.alpha * 0.45})`);
-                    grad.addColorStop(1, `hsla(${f.hue}, 100%, 50%, 0)`);
-                    ctx.fillStyle = grad;
-                    ctx.beginPath();
-                    ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-
-                for (let i = fwParticles.length - 1; i >= 0; i--) {
-                    const p = fwParticles[i];
-                    p.prevX = p.x; p.prevY = p.y;
-                    p.vx *= p.drag; p.vy *= p.drag; p.vy += p.gravity;
-                    p.x += p.vx; p.y += p.vy; p.alpha -= p.decay;
-                    if (p.alpha <= 0) { fwParticles.splice(i, 1); continue; }
-                    const flicker = p.twinkle ? (Math.random() > 0.35 ? 1 : 0.2) : 1;
-                    const drawAlpha = Math.max(0, p.alpha * flicker);
-                    if (p.trail) {
-                        ctx.beginPath();
-                        ctx.moveTo(p.prevX, p.prevY);
-                        ctx.lineTo(p.x, p.y);
-                        ctx.strokeStyle = `hsla(${p.hue}, 95%, ${p.lightness}%, ${drawAlpha})`;
-                        ctx.lineWidth = p.size;
-                        ctx.lineCap = 'round';
-                        ctx.stroke();
-                    }
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.size * 0.85, 0, Math.PI * 2);
-                    ctx.fillStyle = `hsla(${p.hue}, 100%, ${Math.min(95, p.lightness + 15)}%, ${drawAlpha})`;
-                    ctx.fill();
-                }
-
-                ctx.globalCompositeOperation = 'source-over';
-                if (now < fwEndTime || fwParticles.length > 0 || fwFlashes.length > 0) {
-                    fwAnimId = requestAnimationFrame(render);
-                } else {
-                    fwAnimId = null;
-                    ctx.clearRect(0, 0, width, height);
-                    canvas.classList.add('hidden');
-                }
-            }
-
-            fwAnimId = requestAnimationFrame(render);
+        function resetAndStopFireworks() {
+            stopFireworks();
+            fireworkTestStepIndex = 0;
+            updateFireworkCycleButtonLabel();
+            showToast('花火を停止し、100匹からに戻しました');
         }
 
         const SOUND_FILES = {
@@ -454,7 +737,6 @@
             '3soku': './sounds/3soku.m4a',
             '4soku': './sounds/4soku.m4a',
             '5soku': './sounds/5soku.m4a'
-             break1: './sounds/break.mp4'
         };
 
         const audioPools = {};
@@ -640,7 +922,12 @@
         }
 
         function speakTanagoForTotal(totalCount) {
-            if (isMilestoneCount(totalCount)) triggerFireworks(totalCount);
+            if (totalCount === 10) {
+                triggerFireworks(10);
+            } else if (totalCount > 0 && totalCount % 100 === 0 && lastCelebratedHundred !== totalCount) {
+                lastCelebratedHundred = totalCount;
+                launchTieredFireworks(totalCount);
+            }
 
             if (totalCount === 1) return playSoundKey('katame', true, 'かためです', 'normal');
             if (totalCount === 2) return playSoundKey('ryome', true, 'りょうめです', 'normal');
@@ -769,8 +1056,8 @@
 
                 if (secondsElapsed >= 7200 && !hasAlerted2Hours) {
                     hasAlerted2Hours = true;
-                    playSoundKey('break1', true, '休憩をとりましょう', 'normal');
-                    showToast('経過2時間：休憩をとりましょう');
+                    speakText("経過時間が2時間になりました。そろそろ休憩をとりましょう", true);
+                    showToast("経過2時間：休憩をとりましょう");
                 }
                 saveStateToStorage();
             }, 1000);
