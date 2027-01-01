@@ -1,3 +1,5 @@
+大会用-v6.html
+100%
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -2151,6 +2153,13 @@
             if (!modal || modal.classList.contains('hidden')) return;
 
             const sorted = getSortedRankingList();
+            const hasPositiveCatch = sorted.some(p => getTotalCount(p) > 0);
+            if (!hasPositiveCatch) {
+                if (resetTimer && rankingAutoIntervalMin > 0) {
+                    startRankingAutoTimer();
+                }
+                return;
+            }
             const speechText = buildRankingSpeechText(sorted);
 
             enqueueSpeech(speechText, {
