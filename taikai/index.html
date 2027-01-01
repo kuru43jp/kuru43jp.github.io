@@ -330,7 +330,17 @@
                 </div>
                 <div class="flex items-center space-x-1 shrink-0">
                     <button id="rankingManualAddBtn" onclick="openManualEntryModal()" class="text-[10px] bg-sky-950/80 border border-sky-700/60 text-sky-300 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">＋ 手動登録</button>
-                    <button id="rankingSpeakNowBtn" onclick="speakRankingNow(true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">🔊 今すぐ</button>
+                    <select id="rankingAutoIntervalSelect" onchange="onRankingIntervalChange(this.value)"
+                            class="text-[10px] bg-slate-800 border border-slate-700 text-emerald-300 px-1.5 py-1 rounded-lg font-bold hidden">
+                        <option value="0">自動:OFF</option>
+                        <option value="10">10分毎</option>
+                        <option value="20">20分毎</option>
+                        <option value="30">30分毎</option>
+                        <option value="40">40分毎</option>
+                        <option value="50">50分毎</option>
+                        <option value="60">60分毎</option>
+                    </select>
+                    <button id="rankingSpeakNowBtn" onclick="speakRankingNow(true, true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">🔊 今すぐ</button>
                     <button onclick="closeRankingModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
                 </div>
             </div>
@@ -354,10 +364,13 @@
         const LOCAL_SCHEDULE_KEY = 'tanago_local_schedule_v1';
         const LOCAL_RESET_SESSION_KEY = 'tanago_reset_session_v1';
         const LOCAL_ENDED_LOCK_KEY = 'tanago_ended_lock_v1';
+        const LOCAL_RANKING_INTERVAL_KEY = 'tanago_ranking_voice_interval_min_v1';
 
         let isSpeakingRanking = false;
         let speechUnlocked = false;
         const RANKING_VOICE_TOP_N = 3;
+        let rankingAutoIntervalMin = Number(localStorage.getItem(LOCAL_RANKING_INTERVAL_KEY) || 0);
+        let rankingAutoTimerId = null;
 
         // 残り5分前・1分前・カウントダウン用状態
         let announced5MinSessionKey = "";
@@ -365,6 +378,52 @@
         let lastCountdownSecSpoken = 999;
         const speechQueue = [];
         let isDrainingSpeechQueue = false;
+
+        // ============================================================
+        // ランキング自動音声案内タイマー（10分単位）
+        // ============================================================
+        function stopRankingAutoTimer() {
+            if (rankingAutoTimerId !== null) {
+                clearInterval(rankingAutoTimerId);
+                rankingAutoTimerId = null;
+            }
+        }
+
+        function startRankingAutoTimer() {
+            stopRankingAutoTimer();
+            const modal = document.getElementById('rankingModal');
+            if (!isAdmin() || !modal || modal.classList.contains('hidden')) return;
+            if (!rankingAutoIntervalMin || rankingAutoIntervalMin <= 0) return;
+
+            const ms = rankingAutoIntervalMin * 60 * 1000;
+            rankingAutoTimerId = setInterval(async () => {
+                if (!isAdmin() || modal.classList.contains('hidden')) {
+                    stopRankingAutoTimer();
+                    return;
+                }
+                await pendingCloudSavePromise.catch(() => {});
+                await syncWithCloud({ silent: true });
+                renderRankingRows();
+                speakRankingNow(false, false);
+            }, ms);
+        }
+
+        function onRankingIntervalChange(val) {
+            const mins = Number(val) || 0;
+            rankingAutoIntervalMin = mins;
+            localStorage.setItem(LOCAL_RANKING_INTERVAL_KEY, String(mins));
+
+            const statusEl = document.getElementById('rankingVoiceStatus');
+            if (statusEl) {
+                statusEl.innerText = mins > 0
+                    ? `上位3位を ${mins}分ごとに音声案内（今すぐボタンで即再生）`
+                    : '上位3位を音声案内（今すぐボタンで再生）';
+            }
+
+            startRankingAutoTimer();
+            showToast(mins > 0 ? `ランキング音声案内を ${mins}分毎に設定` : 'ランキング自動音声案内をOFFにしました');
+        }
+        // ============================================================
 
         // ============================================================
         // 100匹単位の段階的グレードアップ花火エンジン
@@ -1356,6 +1415,7 @@
 
         function resetPlayerName() {
             if (!confirm('参加選手名を変更しますか？')) return;
+            stopRankingAutoTimer();
             speechQueue.length = 0;
             isSpeakingRanking = false;
             if ('speechSynthesis' in window) {
@@ -2029,7 +2089,7 @@
             return parts.join(" ");
         }
 
-        function speakRankingNow(forceEvenIfOff = false) {
+        function speakRankingNow(forceEvenIfOff = false, resetTimer = false) {
             if (!isAdmin()) return;
             if (!forceEvenIfOff && !voiceEnabled) return;
             if (!('speechSynthesis' in window)) return;
@@ -2048,6 +2108,10 @@
                 forceEvenIfOff,
                 replaceQueue: true
             });
+
+            if (resetTimer && rankingAutoIntervalMin > 0) {
+                startRankingAutoTimer();
+            }
         }
 
         window.addEventListener('resize', applyFontScaleGuard);
@@ -2159,6 +2223,7 @@
                 const scheduleControls = document.getElementById('adminScheduleControls');
                 const rankingSpeakBtn = document.getElementById('rankingSpeakNowBtn');
                 const rankingManualAddBtn = document.getElementById('rankingManualAddBtn');
+                const rankingIntervalSelect = document.getElementById('rankingAutoIntervalSelect');
                 const rankingVoiceStatus = document.getElementById('rankingVoiceStatus');
 
                 if (isAdmin()) {
@@ -2166,13 +2231,24 @@
                     scheduleControls.classList.remove('hidden');
                     if (rankingSpeakBtn) rankingSpeakBtn.classList.remove('hidden');
                     if (rankingManualAddBtn) rankingManualAddBtn.classList.remove('hidden');
-                    if (rankingVoiceStatus) rankingVoiceStatus.classList.remove('hidden');
+                    if (rankingIntervalSelect) {
+                        rankingIntervalSelect.classList.remove('hidden');
+                        rankingIntervalSelect.value = String(rankingAutoIntervalMin);
+                    }
+                    if (rankingVoiceStatus) {
+                        rankingVoiceStatus.classList.remove('hidden');
+                        rankingVoiceStatus.innerText = rankingAutoIntervalMin > 0
+                            ? `上位3位を ${rankingAutoIntervalMin}分ごとに音声案内（今すぐボタンで即再生）`
+                            : '上位3位を音声案内（今すぐボタンで再生）';
+                    }
                 } else {
                     clearBtn.classList.add('hidden');
                     scheduleControls.classList.add('hidden');
                     if (rankingSpeakBtn) rankingSpeakBtn.classList.add('hidden');
                     if (rankingManualAddBtn) rankingManualAddBtn.classList.add('hidden');
+                    if (rankingIntervalSelect) rankingIntervalSelect.classList.add('hidden');
                     if (rankingVoiceStatus) rankingVoiceStatus.classList.add('hidden');
+                    stopRankingAutoTimer();
                 }
 
                 applyFontScaleGuard();
@@ -2429,7 +2505,8 @@
             document.getElementById('rankingModal').classList.remove('hidden');
 
             if (isAdmin()) {
-                speakRankingNow(false);
+                speakRankingNow(false, false);
+                startRankingAutoTimer();
             }
 
             await pendingCloudSavePromise.catch(() => {});
@@ -2439,6 +2516,7 @@
         }
 
         function closeRankingModal() {
+            stopRankingAutoTimer();
             speechQueue.length = 0;
             isSpeakingRanking = false;
             if ('speechSynthesis' in window) {
