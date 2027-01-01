@@ -1,5 +1,3 @@
-大会用-v3.html
-100%
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -335,11 +333,17 @@
                     <select id="rankingAutoIntervalSelect" onchange="onRankingIntervalChange(this.value)"
                             class="text-[10px] bg-slate-800 border border-slate-700 text-emerald-300 px-1.5 py-1 rounded-lg font-bold hidden">
                         <option value="0">自動:OFF</option>
+                        <option value="5">5分毎</option>
                         <option value="10">10分毎</option>
+                        <option value="15">15分毎</option>
                         <option value="20">20分毎</option>
+                        <option value="25">25分毎</option>
                         <option value="30">30分毎</option>
+                        <option value="35">35分毎</option>
                         <option value="40">40分毎</option>
+                        <option value="45">45分毎</option>
                         <option value="50">50分毎</option>
+                        <option value="55">55分毎</option>
                         <option value="60">60分毎</option>
                     </select>
                     <button id="rankingSpeakNowBtn" onclick="speakRankingNow(true, true)" class="text-[10px] bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-2 py-1 rounded-lg font-bold hidden whitespace-nowrap">🔊 今すぐ</button>
@@ -382,7 +386,7 @@
         let isDrainingSpeechQueue = false;
 
         // ============================================================
-        // ランキング自動音声案内タイマー（10分単位）
+        // ランキング自動音声案内タイマー（5分単位）
         // ============================================================
         function stopRankingAutoTimer() {
             if (rankingAutoTimerId !== null) {
@@ -1578,8 +1582,53 @@
             });
         }
 
+        function playDirectSoundFile(key, volume = HIGHLIGHT_VOLUME, fallbackText = null) {
+            if (!voiceEnabled) return;
+            const src = SOUND_FILES[key];
+            if (!src) {
+                if (fallbackText) speakText(fallbackText, true);
+                return;
+            }
+            try {
+                const audio = new Audio(src);
+                audio.preload = 'auto';
+                audio.playsInline = true;
+                audio.setAttribute('playsinline', '');
+                audio.setAttribute('webkit-playsinline', '');
+                audio.volume = volume;
+
+                let fallbackDone = false;
+                const runFallback = () => {
+                    if (fallbackDone) return;
+                    fallbackDone = true;
+                    if (fallbackText) {
+                        speakText(fallbackText, true);
+                    }
+                };
+
+                audio.addEventListener('error', runFallback, { once: true });
+
+                const playPromise = audio.play();
+                if (playPromise !== undefined) {
+                    playPromise.catch(runFallback);
+                }
+            } catch (e) {
+                if (fallbackText) speakText(fallbackText, true);
+            }
+        }
+
         function playSoundKey(key, isMilestone = false, fallbackText = 'たなごちゃんです', fallbackKey = null) {
             if (!voiceEnabled) return;
+            if (key === 'start' || key === 'end') {
+                // ランキング画面の同期・終了時は合成音声キューを止めてから専用m4aを直接再生
+                speechQueue.length = 0;
+                isSpeakingRanking = false;
+                if ('speechSynthesis' in window) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                }
+                playDirectSoundFile(key, isMilestone ? HIGHLIGHT_VOLUME : NORMAL_VOLUME, fallbackText);
+                return;
+            }
             try {
                 const pool = audioPools[key];
                 if (!pool || pool.length === 0 || loadErrors[key]) {
@@ -1732,6 +1781,7 @@
                     playSoundKey('start', true, '大会開始です', null);
                     showToast('📢 大会開始が同期されました（カウント0リセット・有効）！');
                 } else if (tournamentPhase === "ended") {
+                    stopRankingAutoTimer();
                     playSoundKey('end', true, '大会終了です', null);
                     showToast('⏹ 大会終了が同期されました（次の開始まで停止・非表示）！');
                 }
@@ -1960,6 +2010,7 @@
                 saveLocalSchedule(getCurrentScheduleSnapshot());
                 if (lastAnnouncedPhase !== "ended") {
                     lastAnnouncedPhase = "ended";
+                    stopRankingAutoTimer();
                     playSoundKey('end', true, '大会終了です', null);
                     showToast('⏹ 終了時刻になりました（次の開始まで操作不可・非表示）！');
                 }
