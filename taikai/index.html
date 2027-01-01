@@ -1,3 +1,5 @@
+大会用-v3.html
+100%
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1576,12 +1578,12 @@
             });
         }
 
-        function playSoundKey(key, isMilestone = false, fallbackText = 'たなごちゃんです', fallbackKey = 'normal') {
+        function playSoundKey(key, isMilestone = false, fallbackText = 'たなごちゃんです', fallbackKey = null) {
             if (!voiceEnabled) return;
             try {
                 const pool = audioPools[key];
                 if (!pool || pool.length === 0 || loadErrors[key]) {
-                    if (key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
+                    if (fallbackKey && key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
                         return playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                     }
                     speakText(fallbackText, isMilestone);
@@ -1594,7 +1596,7 @@
 
                 if (audio.error) {
                     loadErrors[key] = true;
-                    if (key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
+                    if (fallbackKey && key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
                         return playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                     }
                     speakText(fallbackText, isMilestone);
@@ -1612,7 +1614,7 @@
                 const playPromise = audio.play();
                 if (playPromise !== undefined) {
                     playPromise.catch(() => {
-                        if (key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
+                        if (fallbackKey && key !== fallbackKey && audioPools[fallbackKey] && !loadErrors[fallbackKey]) {
                             playSoundKey(fallbackKey, isMilestone, fallbackText, fallbackKey);
                         } else {
                             speakText(fallbackText, isMilestone);
@@ -1727,10 +1729,10 @@
             if (announce && prevPhase !== tournamentPhase && lastAnnouncedPhase !== tournamentPhase) {
                 lastAnnouncedPhase = tournamentPhase;
                 if (tournamentPhase === "running") {
-                    playSoundKey('start', true, '大会開始です', 'normal');
+                    playSoundKey('start', true, '大会開始です', null);
                     showToast('📢 大会開始が同期されました（カウント0リセット・有効）！');
                 } else if (tournamentPhase === "ended") {
-                    playSoundKey('end', true, '大会終了です', 'normal');
+                    playSoundKey('end', true, '大会終了です', null);
                     showToast('⏹ 大会終了が同期されました（次の開始まで停止・非表示）！');
                 }
             }
@@ -1839,7 +1841,7 @@
             await resetAllCountsToZero({ syncCloud: false, notify: false });
             await pushScheduleToCloud();
 
-            playSoundKey('start', true, '大会開始です', 'normal');
+            playSoundKey('start', true, '大会開始です', null);
             showToast('📢 大会開始！カウンターを0にリセットしました');
         }
 
@@ -1861,7 +1863,7 @@
                 sessionKey: currentSessionKey
             }, { force: true, announce: false });
             await pushScheduleToCloud();
-            playSoundKey('end', true, '大会終了です', 'normal');
+            playSoundKey('end', true, '大会終了です', null);
             showToast('⏹ 大会終了（次の開始まで操作不可・非表示）を同期しました！');
         }
 
@@ -1941,7 +1943,7 @@
                     });
                     if (lastAnnouncedPhase !== "running") {
                         lastAnnouncedPhase = "running";
-                        playSoundKey('start', true, '大会開始です', 'normal');
+                        playSoundKey('start', true, '大会開始です', null);
                         showToast('📢 開始時刻になりました（カウンター0リセット・有効）！');
                     }
                 }
@@ -1958,7 +1960,7 @@
                 saveLocalSchedule(getCurrentScheduleSnapshot());
                 if (lastAnnouncedPhase !== "ended") {
                     lastAnnouncedPhase = "ended";
-                    playSoundKey('end', true, '大会終了です', 'normal');
+                    playSoundKey('end', true, '大会終了です', null);
                     showToast('⏹ 終了時刻になりました（次の開始まで操作不可・非表示）！');
                 }
             }
