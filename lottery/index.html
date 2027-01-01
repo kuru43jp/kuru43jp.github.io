@@ -96,11 +96,17 @@
             </div>
         </section>
 
-        <!-- スプレッドシート参加者一覧・手動追加 -->
+        <!-- スプレッドシート参加者一覧・手動追加・手動除外 -->
         <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2.5">
-            <div class="flex items-center justify-between">
-                <h2 class="text-xs font-bold text-slate-200">📊 大会参加者（1位・侍・ペンキ屋は除外）</h2>
-                <span id="allParticipantsCount" class="text-[11px] font-mono text-emerald-400">0人</span>
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-xs font-bold text-slate-200 truncate">📊 大会参加者（1位・侍・ペンキ屋は除外）</h2>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="clearManualExclusionsBtn" onclick="clearManualExclusions()"
+                            class="text-[10px] text-rose-300 hover:text-rose-200 underline hidden">
+                        手動除外解除
+                    </button>
+                    <span id="allParticipantsCount" class="text-[11px] font-mono text-emerald-400">0人</span>
+                </div>
             </div>
             <form onsubmit="addManualParticipant(event)" class="flex gap-2">
                 <input type="text" id="manualNameInput" placeholder="手動追加（例: 〇〇さん）"
@@ -110,7 +116,7 @@
                     追加
                 </button>
             </form>
-            <div id="allParticipantsList" class="space-y-1 text-xs max-h-36 overflow-y-auto"></div>
+            <div id="allParticipantsList" class="space-y-1 text-xs max-h-44 overflow-y-auto"></div>
         </section>
 
     </main>
@@ -121,6 +127,7 @@
 
     <script>
         const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzyMvVk1TR5IN-Z8-2BbwR7ZR9L70ObgQGZLQKL-TYQ9vCvYS1nLV4ujUm6Ifg_hLSNWg/exec";
+        const STORAGE_KEY = 'fukasaku_e_cup_special_roulette_v1';
         const COLORS = ['#d97706', '#0284c7', '#059669', '#7c3aed', '#db2777', '#0d9488', '#ea580c', '#4f46e5'];
         const SYSTEM_EXCLUDED_NAMES = ['管理者', '本部'];
         const AWARD_EXCLUDED_NAMES = ['侍', 'ペンキ屋'];
@@ -128,14 +135,75 @@
         let rankedMembers = [];
         let samuraiWinner = null;
         let painterWinner = null;
-        // 'samurai' -> 'painter_ready'（侍賞発表中・ボタン押下待ち） -> 'painter'（ペンキ屋賞抽選中） -> 'done'（両賞発表完了）
         let lotteryStage = 'samurai';
+        let manualExcludedNames = [];
 
         let voiceEnabled = true;
         let currentAngle = 0;
         let isSpinning = false;
         let isAnnouncing = false;
         let audioCtx = null;
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    samuraiWinner,
+                    painterWinner,
+                    lotteryStage,
+                    voiceEnabled,
+                    manualExcludedNames
+                }));
+            } catch (e) {}
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                samuraiWinner = parsed.samuraiWinner || null;
+                painterWinner = parsed.painterWinner || null;
+                if (['samurai', 'painter_ready', 'painter', 'done'].includes(parsed.lotteryStage)) {
+                    lotteryStage = parsed.lotteryStage;
+                }
+                if (typeof parsed.voiceEnabled === 'boolean') {
+                    voiceEnabled = parsed.voiceEnabled;
+                }
+                if (Array.isArray(parsed.manualExcludedNames)) {
+                    manualExcludedNames = Array.from(new Set(
+                        parsed.manualExcludedNames.map(n => String(n || '').trim()).filter(Boolean)
+                    ));
+                }
+            } catch (e) {}
+        }
+
+        function isManuallyExcluded(name) {
+            return manualExcludedNames.includes(String(name || '').trim());
+        }
+
+        function toggleManualExclusion(name) {
+            if (isSpinning || isAnnouncing) return;
+            const trimmed = String(name || '').trim();
+            if (!trimmed || SYSTEM_EXCLUDED_NAMES.includes(trimmed) || isAwardExcludedName(trimmed)) return;
+
+            if (isManuallyExcluded(trimmed)) {
+                manualExcludedNames = manualExcludedNames.filter(n => n !== trimmed);
+                showToast(`${trimmed} を抽選対象に戻しました`);
+            } else {
+                manualExcludedNames.push(trimmed);
+                showToast(`${trimmed} を手動除外しました`);
+            }
+            saveState();
+            renderAll();
+        }
+
+        function clearManualExclusions() {
+            if (isSpinning || isAnnouncing || manualExcludedNames.length === 0) return;
+            manualExcludedNames = [];
+            saveState();
+            renderAll();
+            showToast('手動除外をすべて解除しました');
+        }
 
         function normalizeAngle(rad) {
             const twoPi = Math.PI * 2;
@@ -161,8 +229,7 @@
         }
 
         function isAwardExcludedName(name) {
-            const trimmed = String(name || '').trim();
-            return AWARD_EXCLUDED_NAMES.includes(trimmed);
+            return AWARD_EXCLUDED_NAMES.includes(String(name || '').trim());
         }
 
         function getTotalCount(item) {
@@ -180,15 +247,18 @@
 
         function normalizeAndSortParticipants(rawList) {
             if (!Array.isArray(rawList)) return [];
-            return rawList
-                .map(item => {
-                    if (!item || typeof item !== 'object') return null;
-                    const name = String(item.name || item.playerName || item.participant || '').trim();
-                    if (!name || SYSTEM_EXCLUDED_NAMES.includes(name)) return null;
-                    return { name, total: getTotalCount(item) };
-                })
-                .filter(Boolean)
-                .sort((a, b) => b.total - a.total);
+            const map = new Map();
+            rawList.forEach(item => {
+                if (!item || typeof item !== 'object') return;
+                const name = String(item.name || item.playerName || item.participant || '').trim();
+                if (!name || SYSTEM_EXCLUDED_NAMES.includes(name)) return;
+                const total = getTotalCount(item);
+                const prev = map.get(name);
+                if (!prev || total > prev.total) {
+                    map.set(name, { name, total });
+                }
+            });
+            return Array.from(map.values()).sort((a, b) => b.total - a.total);
         }
 
         async function syncParticipantsFromSheet(silent = true) {
@@ -223,7 +293,7 @@
             const eligible = rankedMembers
                 .slice(1)
                 .map(m => m.name)
-                .filter(name => !isAwardExcludedName(name));
+                .filter(name => !isAwardExcludedName(name) && !isManuallyExcluded(name));
 
             if (lotteryStage === 'samurai' || lotteryStage === 'painter_ready') {
                 return eligible;
@@ -236,25 +306,23 @@
 
         function unlockAndResumeAudio() {
             try {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (AudioContext) {
-                    if (!audioCtx) audioCtx = new AudioContext();
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    if (!audioCtx) audioCtx = new AudioCtx();
                     if (audioCtx.state === 'suspended') audioCtx.resume();
                 }
             } catch (e) {}
             if ('speechSynthesis' in window) {
-                try {
-                    window.speechSynthesis.resume();
-                } catch (e) {}
+                try { window.speechSynthesis.resume(); } catch (e) {}
             }
         }
 
         function playTickSound() {
             if (!voiceEnabled) return;
             try {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (!AudioContext) return;
-                if (!audioCtx) audioCtx = new AudioContext();
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!audioCtx) audioCtx = new AudioCtx();
                 if (audioCtx.state === 'suspended') audioCtx.resume();
 
                 const osc = audioCtx.createOscillator();
@@ -273,9 +341,9 @@
         function playWinFanfare() {
             if (!voiceEnabled) return;
             try {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (!AudioContext) return;
-                if (!audioCtx) audioCtx = new AudioContext();
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!audioCtx) audioCtx = new AudioCtx();
                 if (audioCtx.state === 'suspended') audioCtx.resume();
 
                 const notes = [523.25, 659.25, 783.99, 1046.5];
@@ -304,34 +372,31 @@
             };
 
             if (!voiceEnabled || !('speechSynthesis' in window)) {
-                setTimeout(done, 400);
+                setTimeout(done, 350);
                 return;
             }
 
             try {
                 window.speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'ja-JP';
-                u.rate = 1.05;
-                u.pitch = 1.1;
-                u.volume = 1.0;
+                setTimeout(() => {
+                    if (finished) return;
+                    const u = new SpeechSynthesisUtterance(text);
+                    u.lang = 'ja-JP';
+                    u.rate = 1.05;
+                    u.pitch = 1.1;
+                    u.volume = 1.0;
 
-                const voices = window.speechSynthesis.getVoices() || [];
-                const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
-                if (jaVoice) u.voice = jaVoice;
+                    const voices = window.speechSynthesis.getVoices() || [];
+                    const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+                    if (jaVoice) u.voice = jaVoice;
 
-                const fallbackTimer = setTimeout(done, 3500);
-                u.onend = () => {
-                    clearTimeout(fallbackTimer);
-                    done();
-                };
-                u.onerror = () => {
-                    clearTimeout(fallbackTimer);
-                    done();
-                };
+                    const fallbackTimer = setTimeout(done, 3500);
+                    u.onend = () => { clearTimeout(fallbackTimer); done(); };
+                    u.onerror = () => { clearTimeout(fallbackTimer); done(); };
 
-                window.speechSynthesis.resume();
-                window.speechSynthesis.speak(u);
+                    window.speechSynthesis.resume();
+                    window.speechSynthesis.speak(u);
+                }, 60);
             } catch (e) {
                 done();
             }
@@ -341,6 +406,7 @@
             voiceEnabled = !voiceEnabled;
             unlockAndResumeAudio();
             updateVoiceButton();
+            saveState();
             showToast(voiceEnabled ? '音声：ON' : '音声：OFF');
         }
 
@@ -356,17 +422,27 @@
             }
         }
 
+        function setupWheelCanvasDpi() {
+            const canvas = document.getElementById('wheelCanvas');
+            if (!canvas) return;
+            const dpr = Math.min(window.devicePixelRatio || 1, 3);
+            const logicalSize = 280;
+            canvas.width = logicalSize * dpr;
+            canvas.height = logicalSize * dpr;
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
         function drawWheel() {
             const canvas = document.getElementById('wheelCanvas');
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
-            const w = canvas.width;
-            const h = canvas.height;
-            const cx = w / 2;
-            const cy = h / 2;
-            const radius = Math.min(cx, cy) - 8;
+            const size = 280;
+            const cx = size / 2;
+            const cy = size / 2;
+            const radius = size / 2 - 8;
 
-            ctx.clearRect(0, 0, w, h);
+            ctx.clearRect(0, 0, size, size);
             const candidates = getCurrentCandidates();
 
             if (candidates.length === 0) {
@@ -480,6 +556,7 @@
             if (stageToRun === 'painter_ready') {
                 lotteryStage = 'painter';
                 stageToRun = 'painter';
+                saveState();
                 renderAll();
             }
 
@@ -511,12 +588,14 @@
             if (stage === 'samurai') {
                 samuraiWinner = winnerName;
                 lotteryStage = 'painter_ready';
+                saveState();
                 renderAll();
                 showToast(`🗡️ 侍賞：${winnerName} さん！次はペンキ屋賞`);
-                speakTextOnce(`まずは侍賞の当選者は、${winnerName}さんです。おめでとうございます〜。`);
+                speakTextOnce(`まずは侍賞の当選者は、${winnerName}さんです。おめでとうございます。`);
             } else if (stage === 'painter') {
                 painterWinner = winnerName;
                 lotteryStage = 'done';
+                saveState();
                 renderAll();
                 showToast(`🖌️ ペンキ屋賞：${winnerName} さん！`);
                 speakTextOnce(`ペンキ屋賞の当選者は、${winnerName}さんです。おめでとうございます。`);
@@ -528,6 +607,7 @@
             samuraiWinner = null;
             painterWinner = null;
             lotteryStage = 'samurai';
+            saveState();
             renderAll();
             showToast('抽選をリセットしました（侍賞から開始）');
         }
@@ -547,6 +627,7 @@
                 return;
             }
             rankedMembers.push({ name, total: 0 });
+            rankedMembers.sort((a, b) => b.total - a.total);
             input.value = '';
             renderAll();
             showToast(`${name} を追加しました`);
@@ -571,7 +652,15 @@
             if ((lotteryStage === 'painter' || lotteryStage === 'done') && samuraiWinner) {
                 exclParts.push(`侍賞(${samuraiWinner})`);
             }
+            if (manualExcludedNames.length > 0) {
+                exclParts.push(`手動除外(${manualExcludedNames.length}名)`);
+            }
             document.getElementById('excludedInfoText').innerText = `除外: ${exclParts.join(' / ')}`;
+
+            const clearManualBtn = document.getElementById('clearManualExclusionsBtn');
+            if (clearManualBtn) {
+                clearManualBtn.classList.toggle('hidden', manualExcludedNames.length === 0);
+            }
 
             if (lotteryStage === 'samurai') {
                 badge.innerText = 'STEP 1：侍賞 抽選';
@@ -621,28 +710,42 @@
                 return;
             }
 
+            const locked = isSpinning || isAnnouncing;
+
             listEl.innerHTML = rankedMembers.map((m, idx) => {
                 const isFirst = idx === 0;
                 const isAwardExcluded = isAwardExcludedName(m.name);
+                const isManualExcl = isManuallyExcluded(m.name);
                 const isSamurai = m.name === samuraiWinner;
                 const isPainter = m.name === painterWinner;
+
                 let tag = '';
                 if (isFirst) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold">1位除外</span>';
                 else if (isAwardExcluded) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 font-bold">対象外</span>';
                 else if (isSamurai) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold">🗡️侍賞</span>';
                 else if (isPainter) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 font-bold">🖌️ペンキ屋賞</span>';
+                else if (isManualExcl) tag = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-950/90 text-rose-300 border border-rose-800/70 font-bold">手動除外</span>';
 
-                const dimmed = isFirst || isAwardExcluded;
+                let actionBtn = '';
+                if (!isFirst && !isAwardExcluded) {
+                    const encodedName = encodeURIComponent(m.name);
+                    actionBtn = isManualExcl
+                        ? `<button type="button" ${locked ? 'disabled' : ''} onclick="toggleManualExclusion(decodeURIComponent('${encodedName}'))" class="text-[10px] px-2 py-0.5 rounded bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 font-bold disabled:opacity-40">解除</button>`
+                        : `<button type="button" ${locked ? 'disabled' : ''} onclick="toggleManualExclusion(decodeURIComponent('${encodedName}'))" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-rose-950 border border-slate-700 hover:border-rose-800 text-slate-300 hover:text-rose-200 font-bold disabled:opacity-40">除外</button>`;
+                }
+
+                const dimmed = isFirst || isAwardExcluded || isManualExcl;
 
                 return `
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 ${dimmed ? 'opacity-60' : ''}">
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 ${dimmed ? 'opacity-65' : ''}">
                         <div class="flex items-center space-x-2 min-w-0">
                             <span class="font-mono text-slate-400 shrink-0">${idx + 1}位</span>
                             <span class="font-bold text-slate-100 truncate">${escapeHtml(m.name)}</span>
                         </div>
-                        <div class="flex items-center space-x-2 shrink-0">
+                        <div class="flex items-center space-x-1.5 shrink-0">
                             ${tag}
                             <span class="font-mono text-emerald-400 font-bold">${m.total}匹</span>
+                            ${actionBtn}
                         </div>
                     </div>
                 `;
@@ -669,6 +772,8 @@
         }
 
         window.onload = () => {
+            loadState();
+            setupWheelCanvasDpi();
             updateVoiceButton();
             renderAll();
             syncParticipantsFromSheet(true);
