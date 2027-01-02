@@ -1064,6 +1064,7 @@
         let assignedName = localStorage.getItem('tanago_player_name') || "";
         let tournamentData = { participants: loadLocalParticipants() };
         let pendingCloudSavePromise = Promise.resolve();
+        let lastLocalMutationAt = 0;
         let wakeLock = null;
         let isWakeLockEnabled = true;
 
@@ -1171,6 +1172,7 @@
             }
 
             localStorage.removeItem(LOCAL_CLEARED_AT_KEY);
+            lastLocalMutationAt = Date.now();
             saveLocalParticipants(tournamentData.participants);
             updateUI();
             renderRankingRows();
@@ -2369,19 +2371,25 @@
                 map.set(norm.name, norm);
             });
 
+            const isSyncSettled = (Date.now() - lastLocalMutationAt) > 12000;
             localList.forEach((localItem) => {
                 const existing = map.get(localItem.name);
                 if (!existing) {
-                    map.set(localItem.name, localItem);
+                    if (!isSyncSettled) {
+                        map.set(localItem.name, localItem);
+                    }
                     return;
                 }
-                const localTotal = getTotalCount(localItem);
-                const remoteTotal = getTotalCount(existing);
-                if (localTotal > remoteTotal) {
-                    map.set(localItem.name, {
-                        name: localItem.name,
-                        counts: normalizeCounts(localItem.counts)
-                    });
+                if (localItem.name === assignedName) {
+                    const localTotal = getTotalCount(localItem);
+                    const remoteTotal = getTotalCount(existing);
+                    if (localTotal > remoteTotal && !isSyncSettled) {
+                        map.set(localItem.name, {
+                            name: localItem.name,
+                            counts: normalizeCounts(localItem.counts)
+                        });
+                    }
+                    return;
                 }
             });
 
@@ -2499,6 +2507,7 @@
             const p = getMyParticipant();
             p.counts.unknown = (p.counts.unknown || 0) + 1;
             const total = getTotalCount(p);
+            lastLocalMutationAt = Date.now();
             localStorage.removeItem(LOCAL_CLEARED_AT_KEY);
             saveLocalParticipants(tournamentData.participants);
             saveToCloud();
@@ -2527,6 +2536,7 @@
             } else {
                 return;
             }
+            lastLocalMutationAt = Date.now();
             saveLocalParticipants(tournamentData.participants);
             saveToCloud();
             updateUI();
@@ -2631,10 +2641,12 @@
                     body: JSON.stringify({ action: "clear" })
                 });
                 localStorage.setItem(LOCAL_CLEARED_AT_KEY, String(Date.now()));
+                lastLocalMutationAt = Date.now();
                 tournamentData.participants = [];
                 saveLocalParticipants([]);
                 ensureAssignedInCloud();
                 updateUI();
+                renderRankingRows();
                 showToast('初期化しました');
             } catch (err) {
                 showToast('初期化失敗');
@@ -2651,3 +2663,4 @@
     </script>
 </body>
 </html>
+
