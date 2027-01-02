@@ -1086,6 +1086,8 @@
         let autoStartTriggeredForDay = "";
         let autoEndTriggeredForDay = "";
         let lastAnnouncedPhase = "";
+        let announcedStartSessionKey = "";
+        let announcedEndSessionKey = "";
 
         let bgImageDataUrl = localStorage.getItem('tanago_bg_image') || "";
 
@@ -1789,20 +1791,28 @@
                 }
             }
 
-            if (announce && prevPhase !== tournamentPhase && lastAnnouncedPhase !== tournamentPhase) {
-                lastAnnouncedPhase = tournamentPhase;
-                if (tournamentPhase === "running") {
+            const activeKey = currentSessionKey || `${norm.dayKey || getTodayKey()}-${scheduleStartTime || 'manual'}`;
+            if (announce && prevPhase !== "running" && tournamentPhase === "running") {
+                if (announcedStartSessionKey !== activeKey) {
+                    announcedStartSessionKey = activeKey;
+                    lastAnnouncedPhase = "running";
                     if (isAdmin()) {
                         playSoundKey('start', true, '大会開始です', null);
                     }
                     showToast('📢 大会開始が同期されました（カウント0リセット・有効）！');
-                } else if (tournamentPhase === "ended") {
+                }
+            } else if (announce && prevPhase !== "ended" && tournamentPhase === "ended") {
+                if (announcedEndSessionKey !== activeKey) {
+                    announcedEndSessionKey = activeKey;
+                    lastAnnouncedPhase = "ended";
                     stopRankingAutoTimer();
                     if (isAdmin()) {
                         playSoundKey('end', true, '大会終了です', null);
                     }
                     showToast('⏹ 大会終了が同期されました（次の開始まで停止・非表示）！');
                 }
+            } else if (tournamentPhase === "idle") {
+                lastAnnouncedPhase = "idle";
             }
             return true;
         }
@@ -1895,6 +1905,7 @@
             currentSessionKey = `${dayKey}-manual-${nowTs}`;
             autoStartTriggeredForDay = dayKey;
             lastAnnouncedPhase = "running";
+            announcedStartSessionKey = currentSessionKey;
             resetCountdownAlertsForNewSession();
             setEndedLockState(false);
 
@@ -1922,6 +1933,7 @@
             scheduleUpdatedAt = nowTs;
             autoEndTriggeredForDay = dayKey;
             lastAnnouncedPhase = "ended";
+            announcedEndSessionKey = currentSessionKey || `${dayKey}-ended`;
             setEndedLockState(true, nowTs, currentSessionKey);
 
             applyScheduleSnapshot({
@@ -2011,7 +2023,9 @@
                         syncCloud: true,
                         notify: !wasRunning
                     });
-                    if (lastAnnouncedPhase !== "running") {
+                    const tickKey = currentSessionKey || `${dayKey}-sched-${scheduleStartTime}`;
+                    if (lastAnnouncedPhase !== "running" && announcedStartSessionKey !== tickKey) {
+                        announcedStartSessionKey = tickKey;
                         lastAnnouncedPhase = "running";
                         if (isAdmin()) {
                             playSoundKey('start', true, '大会開始です', null);
@@ -2030,7 +2044,9 @@
                 tournamentPhase = "ended";
                 setEndedLockState(true, scheduleUpdatedAt, currentSessionKey);
                 saveLocalSchedule(getCurrentScheduleSnapshot());
-                if (lastAnnouncedPhase !== "ended") {
+                const tickEndKey = currentSessionKey || `${dayKey}-end-${scheduleEndTime}`;
+                if (lastAnnouncedPhase !== "ended" && announcedEndSessionKey !== tickEndKey) {
+                    announcedEndSessionKey = tickEndKey;
                     lastAnnouncedPhase = "ended";
                     stopRankingAutoTimer();
                     if (isAdmin()) {
