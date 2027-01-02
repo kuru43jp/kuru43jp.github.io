@@ -247,9 +247,16 @@
             </section>
 
             <!-- 終了時案内バナー（終了中のみ表示） -->
-            <section id="endedNoticeSection" class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-5 border border-rose-900/60 shadow-xl my-auto text-center space-y-2 hidden">
+            <section id="endedNoticeSection" class="bg-slate-900/90 backdrop-blur-sm rounded-2xl p-5 border border-rose-900/60 shadow-xl my-auto text-center space-y-3 hidden">
                 <div class="text-2xl">🏁</div>
                 <h2 class="font-bold text-sm text-rose-300">大会は終了しました</h2>
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl py-3 px-4 inline-flex flex-col items-center justify-center min-w-[160px] mx-auto">
+                    <span class="text-[10px] font-bold text-slate-400 tracking-wider">最終結果</span>
+                    <div class="flex items-baseline space-x-1 mt-0.5">
+                        <span id="endedFinalCountDisplay" class="font-mono font-black text-4xl text-emerald-400">0</span>
+                        <span class="text-xs font-bold text-slate-300">匹</span>
+                    </div>
+                </div>
                 <p class="text-xs text-slate-400">次の大会開始までカウント操作は停止しています。下の「🏆 ランキング」から結果をご確認ください。</p>
             </section>
 
@@ -2591,7 +2598,10 @@
         function updateUI() {
             if (!assignedName) return;
             const p = getMyParticipant();
-            document.getElementById('activeTotalDisplay').innerText = getTotalCount(p);
+            const total = getTotalCount(p);
+            document.getElementById('activeTotalDisplay').innerText = total;
+            const endedTotalEl = document.getElementById('endedFinalCountDisplay');
+            if (endedTotalEl) endedTotalEl.innerText = total;
             updateCounterLockUI();
         }
 
