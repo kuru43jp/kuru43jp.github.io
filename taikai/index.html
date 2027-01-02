@@ -1213,14 +1213,15 @@
         function handleStartResetIfNeeded(sessionKey, options = {}) {
             const key = sessionKey || `${getTodayKey()}-${scheduleStartTime || 'manual'}-${scheduleUpdatedAt || 0}`;
             const lastResetKey = localStorage.getItem(LOCAL_RESET_SESSION_KEY) || "";
-            if (lastResetKey === key) return Promise.resolve();
+            if (lastResetKey === key) return false;
 
             localStorage.setItem(LOCAL_RESET_SESSION_KEY, key);
             resetCountdownAlertsForNewSession();
-            return resetAllCountsToZero({
+            resetAllCountsToZero({
                 syncCloud: options.syncCloud !== false,
                 notify: options.notify !== false
             });
+            return true;
         }
 
         function isTournamentEnded(now = new Date()) {
@@ -1769,20 +1770,27 @@
             updateScheduleUI();
 
             if (tournamentPhase === "running") {
-                handleStartResetIfNeeded(currentSessionKey, {
+                const didReset = handleStartResetIfNeeded(currentSessionKey, {
                     syncCloud: false,
                     notify: announce && prevPhase !== "running"
                 });
+                if (didReset && options.onReset) {
+                    options.onReset();
+                }
             }
 
             if (announce && prevPhase !== tournamentPhase && lastAnnouncedPhase !== tournamentPhase) {
                 lastAnnouncedPhase = tournamentPhase;
                 if (tournamentPhase === "running") {
-                    playSoundKey('start', true, '大会開始です', null);
+                    if (isAdmin()) {
+                        playSoundKey('start', true, '大会開始です', null);
+                    }
                     showToast('📢 大会開始が同期されました（カウント0リセット・有効）！');
                 } else if (tournamentPhase === "ended") {
                     stopRankingAutoTimer();
-                    playSoundKey('end', true, '大会終了です', null);
+                    if (isAdmin()) {
+                        playSoundKey('end', true, '大会終了です', null);
+                    }
                     showToast('⏹ 大会終了が同期されました（次の開始まで停止・非表示）！');
                 }
             }
@@ -1869,7 +1877,9 @@
 
         async function manualStartTournament() {
             if (!isAdmin()) return;
-            const dayKey = getTodayKey();
+            const now = new Date();
+            const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const dayKey = getTodayKey(now);
             const nowTs = Date.now();
             scheduleUpdatedAt = nowTs;
             currentSessionKey = `${dayKey}-manual-${nowTs}`;
@@ -1879,7 +1889,7 @@
             setEndedLockState(false);
 
             applyScheduleSnapshot({
-                startTime: scheduleStartTime,
+                startTime: nowHHMM,
                 endTime: scheduleEndTime,
                 phase: "running",
                 updatedAt: scheduleUpdatedAt,
@@ -1887,12 +1897,12 @@
                 sessionKey: currentSessionKey
             }, { force: true, announce: false });
 
+            playSoundKey('start', true, '大会開始です', null);
             localStorage.setItem(LOCAL_RESET_SESSION_KEY, currentSessionKey);
             await resetAllCountsToZero({ syncCloud: false, notify: false });
             await pushScheduleToCloud();
 
-            playSoundKey('start', true, '大会開始です', null);
-            showToast('📢 大会開始！カウンターを0にリセットしました');
+            showToast(`📢 大会開始（${nowHHMM}〜）！カウンターを0にリセットしました`);
         }
 
         async function manualEndTournament() {
@@ -1912,8 +1922,8 @@
                 dayKey,
                 sessionKey: currentSessionKey
             }, { force: true, announce: false });
-            await pushScheduleToCloud();
             playSoundKey('end', true, '大会終了です', null);
+            await pushScheduleToCloud();
             showToast('⏹ 大会終了（次の開始まで操作不可・非表示）を同期しました！');
         }
 
@@ -1993,7 +2003,9 @@
                     });
                     if (lastAnnouncedPhase !== "running") {
                         lastAnnouncedPhase = "running";
-                        playSoundKey('start', true, '大会開始です', null);
+                        if (isAdmin()) {
+                            playSoundKey('start', true, '大会開始です', null);
+                        }
                         showToast('📢 開始時刻になりました（カウンター0リセット・有効）！');
                     }
                 }
@@ -2011,7 +2023,9 @@
                 if (lastAnnouncedPhase !== "ended") {
                     lastAnnouncedPhase = "ended";
                     stopRankingAutoTimer();
-                    playSoundKey('end', true, '大会終了です', null);
+                    if (isAdmin()) {
+                        playSoundKey('end', true, '大会終了です', null);
+                    }
                     showToast('⏹ 終了時刻になりました（次の開始まで操作不可・非表示）！');
                 }
             }
@@ -2401,9 +2415,13 @@
                 const response = await fetch(`${GAS_API_URL}${sep}t=${Date.now()}`, { cache: 'no-store' });
                 const data = await response.json();
 
+                let justResetBySchedule = false;
                 const remoteSched = extractRemoteSchedule(data);
                 if (remoteSched) {
-                    applyScheduleSnapshot(remoteSched, { announce: true });
+                    applyScheduleSnapshot(remoteSched, {
+                        announce: true,
+                        onReset: () => { justResetBySchedule = true; }
+                    });
                 }
 
                 const list = Array.isArray(data)
@@ -2413,7 +2431,17 @@
                 if (list) {
                     const clearedAt = Number(localStorage.getItem(LOCAL_CLEARED_AT_KEY) || 0);
                     const isRecentClear = clearedAt > 0 && (Date.now() - clearedAt < 10000);
-                    if (!isRecentClear) {
+                    if (justResetBySchedule) {
+                        // 大会開始リセット直後はクラウド側の最新（0）をそのまま採用し、端末内の古いカウントとマージしない
+                        tournamentData.participants = list.map(normalizeParticipantEntry).filter(Boolean);
+                        if (assignedName && !tournamentData.participants.some(p => p.name === assignedName)) {
+                            tournamentData.participants.push({
+                                name: assignedName,
+                                counts: { male: 0, female: 0, unknown: 0 }
+                            });
+                        }
+                        saveLocalParticipants(tournamentData.participants);
+                    } else if (!isRecentClear) {
                         tournamentData.participants = mergeParticipantsWithLocal(list);
                         saveLocalParticipants(tournamentData.participants);
                     }
