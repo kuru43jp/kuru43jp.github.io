@@ -2448,6 +2448,10 @@
                 }
                 ensureAssignedInCloud();
                 updateUI();
+                const rankingModal = document.getElementById('rankingModal');
+                if (rankingModal && !rankingModal.classList.contains('hidden')) {
+                    renderRankingRows();
+                }
                 if (!silent) showToast('同期完了');
             } catch (err) {
                 console.error("同期エラー:", err);
