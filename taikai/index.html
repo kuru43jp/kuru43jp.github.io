@@ -1061,10 +1061,12 @@
             } catch (e) {}
         }
 
+        const LOCAL_RESET_AT_KEY = 'tanago_reset_at_v1';
         let assignedName = localStorage.getItem('tanago_player_name') || "";
         let tournamentData = { participants: loadLocalParticipants() };
         let pendingCloudSavePromise = Promise.resolve();
         let lastLocalMutationAt = 0;
+        let lastResetAt = Number(localStorage.getItem(LOCAL_RESET_AT_KEY) || 0);
         let wakeLock = null;
         let isWakeLockEnabled = true;
 
@@ -1186,6 +1188,11 @@
         function resetAllCountsToZero(options = {}) {
             const syncCloud = options.syncCloud !== false;
             const notify = Boolean(options.notify);
+            const nowTs = Date.now();
+
+            lastResetAt = nowTs;
+            lastLocalMutationAt = nowTs;
+            localStorage.setItem(LOCAL_RESET_AT_KEY, String(nowTs));
 
             const list = Array.isArray(tournamentData.participants) ? tournamentData.participants : [];
             list.forEach((p) => {
@@ -1202,12 +1209,13 @@
             tournamentData.participants = list;
             saveLocalParticipants(tournamentData.participants);
             updateUI();
+            renderRankingRows();
 
             if (notify) {
                 showToast('大会開始のためカウンターを0にリセットしました');
             }
             if (syncCloud && assignedName) {
-                return saveToCloud();
+                return saveToCloud({ action: 'resetCounts' });
             }
             return Promise.resolve();
         }
@@ -1901,7 +1909,7 @@
 
             playSoundKey('start', true, '大会開始です', null);
             localStorage.setItem(LOCAL_RESET_SESSION_KEY, currentSessionKey);
-            await resetAllCountsToZero({ syncCloud: false, notify: false });
+            await resetAllCountsToZero({ syncCloud: true, notify: false });
             await pushScheduleToCloud();
 
             showToast(`📢 大会開始（${nowHHMM}〜）！カウンターを0にリセットしました`);
@@ -2371,25 +2379,35 @@
                 map.set(norm.name, norm);
             });
 
-            const isSyncSettled = (Date.now() - lastLocalMutationAt) > 12000;
+            const nowTs = Date.now();
+            const isRecentMutation = (nowTs - lastLocalMutationAt) <= 15000;
+            const isRecentReset = (nowTs - lastResetAt) <= 15000;
+
+            if (isRecentReset) {
+                map.forEach((remoteItem, name) => {
+                    map.set(name, {
+                        name,
+                        counts: { male: 0, female: 0, unknown: 0 }
+                    });
+                });
+            }
+
             localList.forEach((localItem) => {
                 const existing = map.get(localItem.name);
                 if (!existing) {
-                    if (!isSyncSettled) {
-                        map.set(localItem.name, localItem);
-                    }
-                    return;
-                }
-                if (localItem.name === assignedName) {
-                    const localTotal = getTotalCount(localItem);
-                    const remoteTotal = getTotalCount(existing);
-                    if (localTotal > remoteTotal && !isSyncSettled) {
+                    if (isRecentMutation) {
                         map.set(localItem.name, {
                             name: localItem.name,
                             counts: normalizeCounts(localItem.counts)
                         });
                     }
                     return;
+                }
+                if (localItem.name === assignedName && isRecentMutation) {
+                    map.set(localItem.name, {
+                        name: localItem.name,
+                        counts: normalizeCounts(localItem.counts)
+                    });
                 }
             });
 
@@ -2469,10 +2487,16 @@
             }
         }
 
-        function saveToCloud() {
+        function saveToCloud(options = {}) {
             if (!assignedName) return Promise.resolve();
             saveLocalParticipants(tournamentData.participants);
+            const updatedAt = Date.now();
+            const myParticipant = normalizeParticipantEntry(getMyParticipant());
             const payload = JSON.stringify({
+                action: options.action || 'updateParticipant',
+                source: assignedName,
+                updatedAt,
+                participant: myParticipant,
                 participants: tournamentData.participants,
                 schedule: getCurrentScheduleSnapshot()
             });
@@ -2510,7 +2534,7 @@
             lastLocalMutationAt = Date.now();
             localStorage.removeItem(LOCAL_CLEARED_AT_KEY);
             saveLocalParticipants(tournamentData.participants);
-            saveToCloud();
+            saveToCloud({ action: 'increment' });
             updateUI();
             speakTanagoForTotal(total);
             if (total >= 100 && total % 100 === 0) {
@@ -2538,7 +2562,7 @@
             }
             lastLocalMutationAt = Date.now();
             saveLocalParticipants(tournamentData.participants);
-            saveToCloud();
+            saveToCloud({ action: 'decrement' });
             updateUI();
             if ('vibrate' in navigator) navigator.vibrate(30);
         }
